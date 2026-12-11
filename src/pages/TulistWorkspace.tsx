@@ -1,6 +1,7 @@
-// src/pages/TulistWorkspace.tsx (bagian paginasi & kanvas)
+// src/pages/TulistWorkspace.tsx
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
+import { MainDocumentEditor } from '../editor/MainDocumentEditor';
 import {
   Undo2,
   Redo2,
@@ -20,35 +21,16 @@ import {
   ZoomIn,
   ZoomOut,
   Zap,
-  PlusSquare,
-  Magnet,
-  FilePlus,
 } from 'lucide-react';
 import { TulistBackstageDrawer } from '../components/tulist/TulistBackstageDrawer';
 import { PillBtn, Divider } from '../components/tulist/TulistToolbarControls';
-import {
-  TulistBlockDndWrapper,
-  DocSectionItem,
-  FlexcardAlign,
-} from '../components/tulist/TulistBlockDndWrapper';
+import { TulistBlockDndWrapper } from '../components/tulist/TulistBlockDndWrapper';
 import { TulistContextMenu } from '../components/tulist/TulistContextMenu';
-import { FlexcardEditorItem } from '../components/tulist/FlexcardEditorItem';
-
-interface SectionWithText extends DocSectionItem {
-  plainText?: string;
-}
+import { FlexcardEditorItem } from '../components/flexbox/FlexcardEditorItem';
+import { useFlexboxWorkspace } from '../components/flexbox/useFlexboxWorkspace';
+import { FlexboxToolbar } from '../components/flexbox/FlexboxToolbar';
 
 const PAGE_HEIGHT_PX = 1080;
-
-const INITIAL_SECTIONS: SectionWithText[] = [
-  {
-    id: 'sec-intro',
-    label: 'Flexcard #1',
-    html: '<p></p>',
-    plainText: '',
-    align: 'full',
-  },
-];
 
 export default function TulistWorkspace() {
   const [activeTab, setActiveTab] = useState('Home');
@@ -58,144 +40,148 @@ export default function TulistWorkspace() {
   const [zoom, setZoom] = useState(100);
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0 });
-  const [autoAddFlexcard, setAutoAddFlexcard] = useState(true);
-
-  const [sections, setSections] = useState<SectionWithText[]>(INITIAL_SECTIONS);
-  const [activeSectionId, setActiveSectionId] = useState<string>('sec-intro');
-
-  const [contentHeight, setContentHeight] = useState<number>(PAGE_HEIGHT_PX);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [workspaceMode, setWorkspaceMode] = useState<'document' | 'flexbox'>('document');
 
   const editorsMapRef = useRef<Record<string, Editor | null>>({});
   const paperRef = useRef<HTMLDivElement | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
-  const activeSection = sections.find((s) => s.id === activeSectionId) ?? sections[0];
-  const activeEditor = editorsMapRef.current[activeSectionId] ?? null;
+  const markDirty = useCallback(() => {
+    setIsSaved(false);
+  }, []);
 
-  const totalPages = Math.max(1, Math.ceil(contentHeight / PAGE_HEIGHT_PX));
+  const {
+    autoAddFlexcard,
+    setAutoAddFlexcard,
+    sections,
+    setSections,
+    activeSectionId,
+    setActiveSectionId,
+    activeSection,
+    activeEditor,
+    contentHeight,
+    setContentHeight,
+    totalPages: flexTotalPages,
+    addNewFlexcard,
+    handleAlignChange,
+    handleSnapAllToActive,
+    alignCardsToPages,
+  } = useFlexboxWorkspace({
+    pageHeightPx: PAGE_HEIGHT_PX,
+    zoom,
+    paperRef,
+    mainScrollRef,
+    editorsMapRef,
+    onMarkDirty: markDirty,
+  });
 
-  // Ukur tinggi aktual kertas saat isi atau jumlah flexcard berubah
+  const [mainDocText, setMainDocText] = useState({ html: '<p></p>', plainText: '' });
+
+  // Hitung tinggi konten aktual di dalam paperRef (mengabaikan paksaan minHeight halaman)
+  const measurePaperContentHeight = useCallback(() => {
+    const paperEl = paperRef.current;
+    if (!paperEl) return;
+
+    const children = Array.from(paperEl.children) as HTMLElement[];
+    let maxBottom = 0;
+
+    for (const child of children) {
+      if (child.dataset.pageBreak === 'true') continue;
+      const bottom = child.offsetTop + child.offsetHeight;
+      if (bottom > maxBottom) {
+        maxBottom = bottom;
+      }
+    }
+
+    // Tambahkan padding bawah kertas (~56px)
+    const measured = Math.max(PAGE_HEIGHT_PX, maxBottom + 56);
+    setContentHeight(measured);
+  }, [setContentHeight]);
+
   useEffect(() => {
-    const el = paperRef.current;
-    if (!el) return;
-    
-    const measure = () => {
-      const naturalHeight = el.scrollHeight;
-      setContentHeight(Math.max(PAGE_HEIGHT_PX, naturalHeight));
+    measurePaperContentHeight();
+
+    const paperEl = paperRef.current;
+    if (!paperEl || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(() => {
+      measurePaperContentHeight();
+    });
+    observer.observe(paperEl);
+
+    const rafId = requestAnimationFrame(measurePaperContentHeight);
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
     };
+  }, [
+    measurePaperContentHeight,
+    workspaceMode,
+    sections,
+    activeSectionId,
+    mainDocText.html,
+    mainDocText.plainText,
+    zoom,
+  ]);
 
-    
-    measure();
+  // Dorong kartu ke awal halaman berikutnya hanya saat di mode flexbox
+  useEffect(() => {
+    if (workspaceMode !== 'flexbox') return;
+    const timer = setTimeout(() => {
+      alignCardsToPages();
+      measurePaperContentHeight();
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [workspaceMode, sections, zoom, alignCardsToPages, measurePaperContentHeight]);
 
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-   
-  }, [sections, activeSectionId]);
+  const measuredPages = Math.max(1, Math.ceil(contentHeight / PAGE_HEIGHT_PX));
+  const totalPages = Math.max(measuredPages, flexTotalPages);
 
-  // Hitung halaman aktif berdasarkan posisi scroll di area kanvas
-  const handleMainScroll = () => {
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(prev, totalPages));
+  }, [totalPages]);
+
+  const handleMainDocChange = useCallback((html: string, plainText: string) => {
+    setIsSaved(false);
+    setMainDocText({ html, plainText });
+  }, []);
+
+  const handleMainScroll = useCallback(() => {
     const mainEl = mainScrollRef.current;
     if (!mainEl) return;
-    const scale = zoom / 100;
+    const scale = (zoom / 100) || 1;
     const effectiveScrollTop = mainEl.scrollTop / scale;
     const detectedPage = Math.min(
       totalPages,
-      Math.max(1, Math.floor(effectiveScrollTop / PAGE_HEIGHT_PX) + 1)
+      Math.max(1, Math.floor(Math.max(0, effectiveScrollTop - 80) / PAGE_HEIGHT_PX) + 1)
     );
-    setCurrentPage(detectedPage);
-  };
+    setCurrentPage((prev) => (prev !== detectedPage ? detectedPage : prev));
+  }, [zoom, totalPages]);
 
   const handleEditorReady = useCallback((id: string, editorInstance: Editor | null) => {
     editorsMapRef.current[id] = editorInstance;
   }, []);
 
-  const handleContentChange = useCallback((id: string, html: string, plainText: string) => {
-    setIsSaved(false);
-    setSections((prev) =>
-      prev.map((sec) => (sec.id === id ? { ...sec, html, plainText } : sec))
-    );
-  }, []);
+  const handleContentChange = useCallback(
+    (id: string, html: string, plainText: string) => {
+      setIsSaved(false);
+      setSections((prev) =>
+        prev.map((sec) => (sec.id === id ? { ...sec, html, plainText } : sec))
+      );
+    },
+    [setSections]
+  );
 
   const closeContextMenu = () => {
     setContextMenu((prev) => (prev.visible ? { ...prev, visible: false } : prev));
-  };
-
-  const addNewFlexcard = (focusAfter = true) => {
-    const nextNum = sections.length + 1;
-    const newId = `sec-card-${Date.now()}`;
-    const inheritedAlign: FlexcardAlign = activeSection?.align ?? 'full';
-
-    const newItem: SectionWithText = {
-      id: newId,
-      label: `Flexcard #${nextNum}`,
-      html: '<p></p>',
-      plainText: '',
-      align: inheritedAlign,
-    };
-
-    setSections((prev) => [...prev, newItem]);
-    setActiveSectionId(newId);
-    setIsSaved(false);
-
-    if (focusAfter) {
-      setTimeout(() => {
-        editorsMapRef.current[newId]?.commands.focus('end');
-      }, 30);
-    }
-  };
-
-  // Sisipkan pemisah halaman baru secara eksplisit (Page Break)
-  const handleInsertPageBreak = () => {
-    const nextNum = sections.length + 1;
-    const newId = `sec-page-${Date.now()}`;
-    const currentPagesNow = Math.max(1, Math.ceil((paperRef.current?.scrollHeight ?? PAGE_HEIGHT_PX) / PAGE_HEIGHT_PX));
-    const targetPage = currentPagesNow + 1;
-    const minTopForNextPage = (targetPage - 1) * PAGE_HEIGHT_PX + 56;
-
-    const currentHeight = paperRef.current?.scrollHeight ?? PAGE_HEIGHT_PX;
-    const spacerNeeded = Math.max(24, minTopForNextPage - currentHeight);
-
-    const newItem: SectionWithText = {
-      id: newId,
-      label: `Halaman ${targetPage} • Flexcard #${nextNum}`,
-      html: '<p></p>',
-      plainText: '',
-      align: 'full',
-    };
-
-    setContentHeight((prev) => Math.max(prev + spacerNeeded, targetPage * PAGE_HEIGHT_PX));
-    setSections((prev) => [...prev, newItem]);
-    setActiveSectionId(newId);
-    setCurrentPage(targetPage);
-    setIsSaved(false);
-
-    setTimeout(() => {
-      editorsMapRef.current[newId]?.commands.focus('end');
-      mainScrollRef.current?.scrollTo({
-        top: (targetPage - 1) * PAGE_HEIGHT_PX * (zoom / 100),
-        behavior: 'smooth',
-      });
-    }, 40);
-  };
-
-  const handleAlignChange = (id: string, align: FlexcardAlign) => {
-    setSections((prev) => prev.map((sec) => (sec.id === id ? { ...sec, align } : sec)));
-    setIsSaved(false);
-  };
-
-  const handleSnapAllToActive = () => {
-    const targetAlign: FlexcardAlign = activeSection?.align ?? 'full';
-    setSections((prev) => prev.map((sec) => ({ ...sec, align: targetAlign })));
-    setIsSaved(false);
   };
 
   const handleEditorAreaClick = (e: React.MouseEvent) => {
     closeContextMenu();
     setShowBackstage(false);
 
-    if (autoAddFlexcard) {
+    if (workspaceMode === 'flexbox' && autoAddFlexcard) {
       e.stopPropagation();
       addNewFlexcard(true);
     }
@@ -207,14 +193,17 @@ export default function TulistWorkspace() {
       setShowBackstage(false);
       setActiveSectionId(id);
 
-      const idx = sections.findIndex((s) => s.id === id);
-      if (idx >= 0 && paperRef.current) {
-        const cardTop = idx * 140;
-        const pageOfCard = Math.min(totalPages, Math.max(1, Math.floor(cardTop / PAGE_HEIGHT_PX) + 1));
+      const paperEl = paperRef.current;
+      const targetEl = paperEl?.querySelector<HTMLElement>(`[data-section-id="${id}"]`);
+      if (targetEl) {
+        const pageOfCard = Math.min(
+          totalPages,
+          Math.max(1, Math.floor(targetEl.offsetTop / PAGE_HEIGHT_PX) + 1)
+        );
         setCurrentPage(pageOfCard);
       }
     },
-    [sections, totalPages]
+    [setActiveSectionId, totalPages]
   );
 
   const handleOutsideCanvasClick = () => {
@@ -269,7 +258,11 @@ export default function TulistWorkspace() {
   const insertSlashBlock = (type: 'heading' | 'list' | 'code') => {
     if (!activeEditor) return;
     const { from } = activeEditor.state.selection;
-    activeEditor.chain().focus().deleteRange({ from: Math.max(1, from - 1), to: from }).run();
+    activeEditor
+      .chain()
+      .focus()
+      .deleteRange({ from: Math.max(1, from - 1), to: from })
+      .run();
 
     if (type === 'heading') activeEditor.chain().focus().toggleHeading({ level: 2 }).run();
     if (type === 'list') activeEditor.chain().focus().toggleBulletList().run();
@@ -277,53 +270,23 @@ export default function TulistWorkspace() {
     setSlashMenuOpen(false);
   };
 
-  const fullText = sections
-    .map((s) => s.plainText ?? s.html.replace(/<[^>]+>/g, ' '))
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const activePlainText =
+    workspaceMode === 'flexbox'
+      ? sections.map((s) => s.plainText ?? s.html.replace(/<[^>]+>/g, ' ')).join(' ')
+      : mainDocText.plainText || mainDocText.html.replace(/<[^>]+>/g, ' ');
+
+  const fullText = activePlainText.replace(/\s+/g, ' ').trim();
   const wordCount = fullText ? fullText.split(' ').length : 0;
   const charCount = fullText.length;
 
-  const pageBreakLines = Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => i + 2);
-//------------------------------
-
-// src/pages/TulistWorkspace.tsx (fungsi dorong kartu ke awal halaman berikutnya jika terbelah)
-const alignCardsToPages = useCallback(() => {
-  const paperEl = paperRef.current;
-  if (!paperEl) return;
-
-  const cardEls = Array.from(
-    paperEl.querySelectorAll<HTMLElement>('[data-flexcard-row="true"]')
+  const pageBreakLines = Array.from(
+    { length: Math.max(0, totalPages - 1) },
+    (_, i) => i + 2
   );
-  const scale = zoom / 100 || 1;
 
-  cardEls.forEach((card) => {
-    card.style.marginTop = '';
-    const rect = card.getBoundingClientRect();
-    const paperRect = paperEl.getBoundingClientRect();
+  // Kompensasi tinggi luar karena CSS transform: scale() tidak mengubah layout box height
+  const scaledPaperHeightPx = Math.round(totalPages * PAGE_HEIGHT_PX * (zoom / 100));
 
-    const topInPaper = (rect.top - paperRect.top) / scale;
-    const heightInPaper = rect.height / scale;
-    const bottomInPaper = topInPaper + heightInPaper;
-
-    const startPage = Math.floor(topInPaper / PAGE_HEIGHT_PX) + 1;
-    const pageEndBoundary = startPage * PAGE_HEIGHT_PX;
-
-    // Jika kartu melewati batas bawah halaman & tingginya masih muat dalam 1 halaman penuh
-    if (bottomInPaper > pageEndBoundary && heightInPaper < PAGE_HEIGHT_PX - 112) {
-      const targetTop = pageEndBoundary + 48;
-      const extraTop = Math.max(0, Math.round(targetTop - topInPaper));
-      if (extraTop > 0) {
-        card.style.marginTop = `${extraTop}px`;
-      }
-    }
-  });
-
-  setContentHeight(Math.max(PAGE_HEIGHT_PX, paperEl.scrollHeight));
-}, [zoom]);
-
-//------------------------------
   return (
     <div
       onClick={closeContextMenu}
@@ -442,124 +405,141 @@ const alignCardsToPages = useCallback(() => {
           </div>
         </div>
 
-        {/* A4 Paper Canvas */}
+        {/* Wrapper tinggi terukur agar scrollbar main sesuai hasil zoom */}
         <div
-          ref={paperRef}
-          onClick={handleEditorAreaClick}
-          style={{
-            transform: `scale(${zoom / 100})`,
-            transformOrigin: 'top center',
-            minHeight: `${totalPages * PAGE_HEIGHT_PX}px`,
-          }}
-          className="tulist-paper relative w-[820px] bg-white rounded-2xl shadow-[0_12px_40px_rgba(15,23,42,0.08)] border border-white px-20 py-14 select-text transition-transform"
+          style={{ height: `${scaledPaperHeightPx}px` }}
+          className="w-full flex justify-center shrink-0"
         >
-          {/* Garis Pemisah Halaman Otomatis (Halaman 2, 3, ...) */}
-          {pageBreakLines.map((pageNum) => (
-            <div
-              key={pageNum}
-              aria-hidden="true"
-              style={{ top: `${(pageNum - 1) * PAGE_HEIGHT_PX}px` }}
-              className="pointer-events-none absolute left-0 right-0 z-10 flex items-center gap-3 -mx-8"
-            >
-              <div className="flex-1 border-t-2 border-dashed border-sky-300/90" />
-              <span className="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-semibold text-sky-700 shadow-2xs">
-                Awal Halaman {pageNum}
-              </span>
-              <div className="flex-1 border-t-2 border-dashed border-sky-300/90" />
-            </div>
-          ))}
-
+          {/* A4 Paper Canvas */}
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex items-center justify-between gap-2 mb-6"
+            ref={paperRef}
+            onClick={handleEditorAreaClick}
+            style={{
+              transform: `scale(${zoom / 100})`,
+              transformOrigin: 'top center',
+              minHeight: `${totalPages * PAGE_HEIGHT_PX}px`,
+            }}
+            className="tulist-paper relative w-[820px] bg-white rounded-2xl shadow-[0_12px_40px_rgba(15,23,42,0.08)] border border-white px-20 py-14 select-text transition-transform"
           >
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAutoAddFlexcard((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition ${
-                  autoAddFlexcard
-                    ? 'bg-teal-50/90 border-teal-200 text-teal-700'
-                    : 'bg-slate-50 border-slate-200 text-slate-500'
-                }`}
+            {/* Garis Pemisah Halaman Otomatis */}
+            {pageBreakLines.map((pageNum) => (
+              <div
+                key={pageNum}
+                data-page-break="true"
+                aria-hidden="true"
+                style={{ top: `${(pageNum - 1) * PAGE_HEIGHT_PX}px` }}
+                className="pointer-events-none absolute left-2 right-2 z-20 flex items-center gap-2"
               >
-                <PlusSquare className="w-3 h-3" />
-                Auto-add Flexcard: {autoAddFlexcard ? 'ON' : 'OFF'}
-              </button>
+                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-500">
+                  Hal {pageNum - 1}
+                </span>
+                <div className="flex-1 border-t-2 border-dashed border-sky-400/85" />
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-semibold text-sky-700 shadow-2xs">
+                  Awal Halaman {pageNum}
+                </span>
+                <div className="flex-1 border-t-2 border-dashed border-sky-400/85" />
+              </div>
+            ))}
 
-              <button
-                type="button"
-                onClick={handleSnapAllToActive}
-                title="Ratakan semua flexcard sesuai snap blok aktif"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-sky-50/90 border-sky-200 text-sky-700 text-[11px] font-medium hover:bg-sky-100 transition"
-              >
-                <Magnet className="w-3 h-3" />
-                Snap Semua ({activeSection?.align ?? 'full'})
-              </button>
-
-              <button
-                type="button"
-                onClick={handleInsertPageBreak}
-                title="Tambah halaman baru"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-indigo-50/90 border-indigo-200 text-indigo-700 text-[11px] font-medium hover:bg-indigo-100 transition"
-              >
-                <FilePlus className="w-3 h-3" />
-                Halaman Baru
-              </button>
-            </div>
-
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500">
-              <Zap className="w-3 h-3 text-amber-500" />
-              Hal {currentPage} / {totalPages} • Auto-save active
-            </span>
-          </div>
-
-          <TulistBlockDndWrapper
-            sections={sections}
-            activeId={activeSectionId}
-            onSelectSection={handleSelectSection}
-            onAlignChange={handleAlignChange}
-            onReorder={setSections}
-            renderSectionContent={(item) => (
-              <FlexcardEditorItem
-                item={item}
-                isActive={item.id === activeSectionId}
-                onSelect={handleSelectSection}
-                onContentChange={handleContentChange}
-                onEditorReady={handleEditorReady}
-                onSlashChange={setSlashMenuOpen}
-              />
-            )}
-          />
-
-          {slashMenuOpen && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="mt-2 w-48 rounded-xl bg-white shadow-xl border border-slate-200/90 p-1.5 text-xs z-30"
+              className="flex items-center justify-between gap-2 mb-6 relative z-20"
             >
-              <button
-                type="button"
-                onClick={() => insertSlashBlock('heading')}
-                className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium text-slate-700"
-              >
-                / Heading
-              </button>
-              <button
-                type="button"
-                onClick={() => insertSlashBlock('list')}
-                className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium text-slate-700"
-              >
-                / List
-              </button>
-              <button
-                type="button"
-                onClick={() => insertSlashBlock('code')}
-                className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium text-slate-700"
-              >
-                / Code Block
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWorkspaceMode((m) => (m === 'document' ? 'flexbox' : 'document'))
+                  }
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-white border-slate-200 text-slate-700 text-[11px] font-medium hover:bg-slate-50 transition"
+                >
+                  {workspaceMode === 'document' ? 'Mode: Main Editor' : 'Mode: Flexbox'}
+                </button>
+
+                {workspaceMode === 'flexbox' && (
+                  <FlexboxToolbar
+                    autoAddFlexcard={autoAddFlexcard}
+                    onToggleAutoAdd={() => setAutoAddFlexcard((prev) => !prev)}
+                    onSnapAll={handleSnapAllToActive}
+                    activeAlign={activeSection?.align ?? 'full'}
+                  />
+                )}
+              </div>
+
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500">
+                <Zap className="w-3 h-3 text-amber-500" />
+                Hal {currentPage} / {totalPages} • Auto-save active
+              </span>
             </div>
-          )}
+
+            {workspaceMode === 'flexbox' ? (
+              <TulistBlockDndWrapper
+                sections={sections}
+                activeId={activeSectionId}
+                onSelectSection={handleSelectSection}
+                onAlignChange={handleAlignChange}
+                onReorder={(next) => {
+                  setSections((prev) =>
+                    next.map((n) => {
+                      const old = prev.find((p) => p.id === n.id);
+                      return old ? { ...old, ...n } : (n as typeof prev[number]);
+                    })
+                  );
+                }}
+                renderSectionContent={(item) => (
+                  <div data-section-id={item.id}>
+                    <FlexcardEditorItem
+                      item={item}
+                      isActive={item.id === activeSectionId}
+                      onSelect={handleSelectSection}
+                      onContentChange={handleContentChange}
+                      onEditorReady={handleEditorReady}
+                      onSlashChange={setSlashMenuOpen}
+                    />
+                  </div>
+                )}
+              />
+            ) : (
+              <MainDocumentEditor
+                onEditorReady={(inst) => handleEditorReady('main-doc', inst)}
+                onContentChange={handleMainDocChange}
+                onSlashChange={setSlashMenuOpen}
+                onFocusEditor={() => {
+                  closeContextMenu();
+                  setShowBackstage(false);
+                }}
+              />
+            )}
+
+            {slashMenuOpen && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="mt-2 w-48 rounded-xl bg-white shadow-xl border border-slate-200/90 p-1.5 text-xs z-30"
+              >
+                <button
+                  type="button"
+                  onClick={() => insertSlashBlock('heading')}
+                  className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium text-slate-700"
+                >
+                  / Heading
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertSlashBlock('list')}
+                  className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium text-slate-700"
+                >
+                  / List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => insertSlashBlock('code')}
+                  className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium text-slate-700"
+                >
+                  / Code Block
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </main>
 

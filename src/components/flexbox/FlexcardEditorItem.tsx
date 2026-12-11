@@ -1,4 +1,4 @@
-// src/components/tulist/FlexcardEditorItem.tsx
+// src/components/flexbox/FlexcardEditorItem.tsx
 import React, { useEffect, useRef } from 'react';
 import { useEditor, EditorContent, Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -6,7 +6,7 @@ import Underline from '@tiptap/extension-underline';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
-import { DocSectionItem } from './TulistBlockDndWrapper';
+import type { DocSectionItem } from '../tulist/TulistBlockDndWrapper';
 
 interface FlexcardEditorItemProps {
   item: DocSectionItem;
@@ -62,7 +62,6 @@ export function FlexcardEditorItem({
     };
   }, [editor, item.id, onEditorReady]);
 
-  // Fokus ke akhir hanya sekali saat flexcard baru dibuat
   useEffect(() => {
     if (!editor || !isNewlyAdded || placedAtNewRef.current) return;
     placedAtNewRef.current = true;
@@ -74,7 +73,6 @@ export function FlexcardEditorItem({
       onClick={(e) => {
         e.stopPropagation();
         onSelect(item.id);
-        // Jangan paksa focus('end') agar klik di posisi mana pun mengikuti kursor user
         if (!editor?.isFocused) {
           editor?.commands.focus();
         }
