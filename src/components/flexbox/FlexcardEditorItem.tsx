@@ -6,7 +6,7 @@ import Underline from '@tiptap/extension-underline';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
-import { DocSectionItem } from './TulistBlockDndWrapper';
+import { DocSectionItem } from '../tulist/TulistBlockDndWrapper';
 
 interface FlexcardEditorItemProps {
   item: DocSectionItem;

@@ -32,7 +32,7 @@ import {
   FlexcardAlign,
 } from '../components/tulist/TulistBlockDndWrapper';
 import { TulistContextMenu } from '../components/tulist/TulistContextMenu';
-import { FlexcardEditorItem } from '../components/tulist/FlexcardEditorItem';
+import { FlexcardEditorItem } from '../components/flexbox/FlexcardEditorItem';
 
 interface SectionWithText extends DocSectionItem {
   plainText?: string;
@@ -75,6 +75,8 @@ export default function TulistWorkspace() {
 
   const totalPages = Math.max(1, Math.ceil(contentHeight / PAGE_HEIGHT_PX));
 
+  const [workspaceMode, setWorkspaceMode] = useState<'document' | 'flexbox'>('document');
+
   // Ukur tinggi aktual kertas saat isi atau jumlah flexcard berubah
   useEffect(() => {
     const el = paperRef.current;
@@ -92,8 +94,11 @@ export default function TulistWorkspace() {
     observer.observe(el);
     return () => observer.disconnect();
    
-  }, [sections, activeSectionId]);
+  
+  }, [sections, activeSectionId,zoom]);
+//----
 
+//---=
   // Hitung halaman aktif berdasarkan posisi scroll di area kanvas
   const handleMainScroll = () => {
     const mainEl = mainScrollRef.current;
@@ -195,9 +200,9 @@ export default function TulistWorkspace() {
     closeContextMenu();
     setShowBackstage(false);
 
-    if (autoAddFlexcard) {
-      e.stopPropagation();
-      addNewFlexcard(true);
+    if (workspaceMode === 'flexbox' && autoAddFlexcard) {
+    e.stopPropagation();
+    addNewFlexcard(true);
     }
   };
 
@@ -474,39 +479,41 @@ const alignCardsToPages = useCallback(() => {
             className="flex items-center justify-between gap-2 mb-6"
           >
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAutoAddFlexcard((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition ${
-                  autoAddFlexcard
-                    ? 'bg-teal-50/90 border-teal-200 text-teal-700'
-                    : 'bg-slate-50 border-slate-200 text-slate-500'
-                }`}
-              >
-                <PlusSquare className="w-3 h-3" />
-                Auto-add Flexcard: {autoAddFlexcard ? 'ON' : 'OFF'}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceMode((m) => (m === 'document' ? 'flexbox' : 'document'))}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-white border-slate-200 text-slate-700 text-[11px] font-medium hover:bg-slate-50 transition"
+                >
+                  {workspaceMode === 'document' ? 'Mode: Main Editor' : 'Mode: Flexbox'}
+                </button>
 
-              <button
-                type="button"
-                onClick={handleSnapAllToActive}
-                title="Ratakan semua flexcard sesuai snap blok aktif"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-sky-50/90 border-sky-200 text-sky-700 text-[11px] font-medium hover:bg-sky-100 transition"
-              >
-                <Magnet className="w-3 h-3" />
-                Snap Semua ({activeSection?.align ?? 'full'})
-              </button>
+                {workspaceMode === 'flexbox' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setAutoAddFlexcard((prev) => !prev)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition ${
+                        autoAddFlexcard
+                          ? 'bg-teal-50/90 border-teal-200 text-teal-700'
+                          : 'bg-slate-50 border-slate-200 text-slate-500'
+                      }`}
+                    >
+                      <PlusSquare className="w-3 h-3" />
+                      Auto-add Flexcard: {autoAddFlexcard ? 'ON' : 'OFF'}
+                    </button>
 
-              <button
-                type="button"
-                onClick={handleInsertPageBreak}
-                title="Tambah halaman baru"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-indigo-50/90 border-indigo-200 text-indigo-700 text-[11px] font-medium hover:bg-indigo-100 transition"
-              >
-                <FilePlus className="w-3 h-3" />
-                Halaman Baru
-              </button>
-            </div>
+                    <button
+                      type="button"
+                      onClick={handleSnapAllToActive}
+                      title="Ratakan semua flexcard sesuai snap blok aktif"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-sky-50/90 border-sky-200 text-sky-700 text-[11px] font-medium hover:bg-sky-100 transition"
+                    >
+                      <Magnet className="w-3 h-3" />
+                      Snap Semua ({activeSection?.align ?? 'full'})
+                    </button>
+                  </>
+                )}
+              </div>
 
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500">
               <Zap className="w-3 h-3 text-amber-500" />
