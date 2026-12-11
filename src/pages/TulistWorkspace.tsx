@@ -51,6 +51,7 @@ export default function TulistWorkspace() {
     setIsSaved(false);
   }, []);
 
+  // Flexbox workspace hook
   const {
     autoAddFlexcard,
     setAutoAddFlexcard,
@@ -76,6 +77,9 @@ export default function TulistWorkspace() {
     onMarkDirty: markDirty,
   });
 
+  // State dokumen utama (mode document)
+  const [mainDocText, setMainDocText] = useState({ html: '<p></p>', plainText: '' });
+
   // Ukur tinggi aktual kertas saat isi atau jumlah blok berubah
   useEffect(() => {
     const el = paperRef.current;
@@ -87,7 +91,6 @@ export default function TulistWorkspace() {
     };
 
     measure();
-
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
@@ -101,6 +104,11 @@ export default function TulistWorkspace() {
     }, 50);
     return () => clearTimeout(timer);
   }, [workspaceMode, sections, zoom, alignCardsToPages]);
+
+  const handleMainDocChange = useCallback((html: string, plainText: string) => {
+    setIsSaved(false);
+    setMainDocText({ html, plainText });
+  }, []);
 
   const handleMainScroll = () => {
     const mainEl = mainScrollRef.current;
@@ -118,12 +126,15 @@ export default function TulistWorkspace() {
     editorsMapRef.current[id] = editorInstance;
   }, []);
 
-  const handleContentChange = useCallback((id: string, html: string, plainText: string) => {
-    setIsSaved(false);
-    setSections((prev) =>
-      prev.map((sec) => (sec.id === id ? { ...sec, html, plainText } : sec))
-    );
-  }, [setSections]);
+  const handleContentChange = useCallback(
+    (id: string, html: string, plainText: string) => {
+      setIsSaved(false);
+      setSections((prev) =>
+        prev.map((sec) => (sec.id === id ? { ...sec, html, plainText } : sec))
+      );
+    },
+    [setSections]
+  );
 
   const closeContextMenu = () => {
     setContextMenu((prev) => (prev.visible ? { ...prev, visible: false } : prev));
@@ -210,23 +221,34 @@ export default function TulistWorkspace() {
   const insertSlashBlock = (type: 'heading' | 'list' | 'code') => {
     if (!activeEditor) return;
     const { from } = activeEditor.state.selection;
-    activeEditor.chain().focus().deleteRange({ from: Math.max(1, from - 1), to: from }).run();
+    activeEditor
+      .chain()
+      .focus()
+      .deleteRange({ from: Math.max(1, from - 1), to: from })
+      .run();
 
     if (type === 'heading') activeEditor.chain().focus().toggleHeading({ level: 2 }).run();
     if (type === 'list') activeEditor.chain().focus().toggleBulletList().run();
     if (type === 'code') activeEditor.chain().focus().toggleCodeBlock().run();
     setSlashMenuOpen(false);
   };
+//---
 
-  const fullText = sections
-    .map((s) => s.plainText ?? s.html.replace(/<[^>]+>/g, ' '))
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+const activePlainText =
+  workspaceMode === 'flexbox'
+    ? sections
+        .map((s) => s.plainText ?? s.html.replace(/<[^>]+>/g, ' '))
+        .join(' ')
+    : mainDocText.plainText || mainDocText.html.replace(/<[^>]+>/g, ' ');
+//---
+  const fullText = activePlainText.replace(/\s+/g, ' ').trim();
   const wordCount = fullText ? fullText.split(' ').length : 0;
   const charCount = fullText.length;
 
-  const pageBreakLines = Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => i + 2);
+  const pageBreakLines = Array.from(
+    { length: Math.max(0, totalPages - 1) },
+    (_, i) => i + 2
+  );
 
   return (
     <div
@@ -357,7 +379,7 @@ export default function TulistWorkspace() {
           }}
           className="tulist-paper relative w-[820px] bg-white rounded-2xl shadow-[0_12px_40px_rgba(15,23,42,0.08)] border border-white px-20 py-14 select-text transition-transform"
         >
-          {/* Garis Pemisah Halaman Otomatis (Halaman 2, 3, ...) */}
+          {/* Garis Pemisah Halaman Otomatis */}
           {pageBreakLines.map((pageNum) => (
             <div
               key={pageNum}
@@ -380,7 +402,9 @@ export default function TulistWorkspace() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setWorkspaceMode((m) => (m === 'document' ? 'flexbox' : 'document'))}
+                onClick={() =>
+                  setWorkspaceMode((m) => (m === 'document' ? 'flexbox' : 'document'))
+                }
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-white border-slate-200 text-slate-700 text-[11px] font-medium hover:bg-slate-50 transition"
               >
                 {workspaceMode === 'document' ? 'Mode: Main Editor' : 'Mode: Flexbox'}
@@ -408,7 +432,14 @@ export default function TulistWorkspace() {
               activeId={activeSectionId}
               onSelectSection={handleSelectSection}
               onAlignChange={handleAlignChange}
-              onReorder={setSections}
+              onReorder={(next) => {
+                    setSections((prev) =>
+                      next.map((n) => {
+                        const old = prev.find((p) => p.id === n.id);
+                        return old ? { ...old, ...n } : (n as typeof prev[number]);
+                      })
+                    );
+                  }}
               renderSectionContent={(item) => (
                 <FlexcardEditorItem
                   item={item}
@@ -421,16 +452,16 @@ export default function TulistWorkspace() {
               )}
             />
           ) : (
-              <MainDocumentEditor
-                onEditorReady={(inst) => handleEditorReady('main-doc', inst)}
-                onContentChange={(html, plainText) => handleContentChange('main-doc', html, plainText)}
-                onSlashChange={setSlashMenuOpen}
-                onFocusEditor={() => {
-                  closeContextMenu();
-                  setShowBackstage(false);
-                }}
-              />
-            )}    
+            <MainDocumentEditor
+              onEditorReady={(inst) => handleEditorReady('main-doc', inst)}
+              onContentChange={handleMainDocChange}
+              onSlashChange={setSlashMenuOpen}
+              onFocusEditor={() => {
+                closeContextMenu();
+                setShowBackstage(false);
+              }}
+            />
+          )}
 
           {slashMenuOpen && (
             <div
