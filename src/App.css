@@ -1,0 +1,379 @@
+/* =========================================
+   1. VARIABEL TEMA (LIGHT & DARK)
+   ========================================= */
+:root {
+  --wp-bg-canvas: #e5e7eb;
+  --wp-bg-chrome: #f3f4f6;
+  --wp-bg-toolbar: #f8f9fa;
+  --wp-bg-paper: #ffffff;
+  --wp-text-paper: #1f2937;
+  --wp-text-muted: #6b7280;
+  --wp-border: #d1d5db;
+  --wp-accent: #005fb8;
+  --wp-hover: #e5e7eb;
+  --wp-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+}
+
+.dark {
+  --wp-bg-canvas: #111827;
+  --wp-bg-chrome: #1f2937;
+  --wp-bg-toolbar: #1f2937;
+  --wp-bg-paper: #18181b;
+  --wp-text-paper: #f4f4f5;
+  --wp-text-muted: #9ca3af;
+  --wp-border: #374151;
+  --wp-accent: #60a5fa;
+  --wp-hover: #374151;
+  --wp-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--wp-bg-canvas);
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+  font-size: 14px;
+}
+
+/* =========================================
+   2. WRAPPER & TABS BAR
+   ========================================= */
+.simple-editor-wrapper {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--wp-bg-chrome);
+}
+
+.wp-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--wp-bg-chrome);
+  border-bottom: 1px solid var(--wp-border);
+  padding: 0 20px;
+  gap: 20px;
+  user-select: none;
+}
+
+.wp-tabs-list {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.wp-tab-item {
+  padding: 10px 0;
+  cursor: pointer;
+  color: var(--wp-text-muted);
+  border-bottom: 2px solid transparent;
+  font-weight: 400;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.wp-tab-item:hover {
+  color: var(--wp-accent);
+}
+
+.wp-tab-item.is-active {
+  color: var(--wp-accent);
+  border-bottom-color: var(--wp-accent);
+  font-weight: 600;
+}
+
+.wp-status-text {
+  font-size: 12px;
+  color: var(--wp-text-muted);
+}
+
+/* =========================================
+   3. TOOLBAR
+   ========================================= */
+.toolbar-libre-style {
+  background-color: var(--wp-bg-toolbar);
+  border-bottom: 1px solid var(--wp-border);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 100;
+  position: relative;
+}
+
+.toolbar-libre-style [data-slot="toolbar-group"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-right: 1px solid var(--wp-border);
+}
+
+.toolbar-libre-style [data-slot="toolbar-group"]:last-child {
+  border-right: none;
+}
+
+.toolbar-libre-style button {
+  border-radius: 4px;
+  padding: 6px;
+}
+
+.toolbar-libre-style button:hover {
+  background-color: var(--wp-hover);
+}
+
+.toolbar-libre-style svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* =========================================
+   4. AREA KERTAS WHITE PAPER
+   ========================================= */
+.workspace-area {
+  flex: 1;
+  overflow-y: auto;
+  background-color: var(--wp-bg-canvas);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 40px 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.paper-container {
+  background-color: var(--wp-bg-paper);
+  color: var(--wp-text-paper);
+  width: 100%;
+  max-width: 816px;
+  min-height: 1056px;
+  padding: 64px 80px;
+  box-shadow: var(--wp-shadow);
+  border-radius: 2px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 10;
+  transition: max-width 0.2s ease, padding 0.2s ease;
+}
+
+.paper-container.is-wide-layout {
+  max-width: 1040px;
+  padding: 56px 64px;
+}
+
+@media (max-width: 768px) {
+  .workspace-area {
+    padding: 16px 10px;
+  }
+
+  .paper-container {
+    padding: 32px 24px;
+    min-height: 720px;
+  }
+}
+
+/* =========================================
+   5. AREA KONTEN TIPTAP
+   ========================================= */
+.paper-container .simple-editor-content {
+  width: 100%;
+  height: auto;
+  background-color: transparent;
+  flex: none;
+  position: relative;
+}
+
+.paper-container .ProseMirror {
+  min-height: 820px;
+  outline: none;
+  line-height: 1.7;
+}
+
+/* =========================================
+   6. CETAK / EXPORT PDF
+   ========================================= */
+@media print {
+  html,
+  body,
+  #root,
+  .simple-editor-wrapper,
+  .workspace-area {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .wp-tabs-bar,
+  .toolbar-libre-style,
+  .simple-editor-search-and-replace {
+    display: none !important;
+  }
+
+  .paper-container {
+    max-width: 100% !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+/* =========================================
+   FILE HUB FLEX CARDS (ALA BOOTSTRAP)
+   ========================================= */
+/* =========================================
+   FILE HUB FLEX CARDS (SIMPLE + HOVER INFO)
+   ========================================= */
+.wp-file-hub {
+  background-color: var(--wp-bg-toolbar);
+  border-bottom: 1px solid var(--wp-border);
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 36vh;
+  overflow-y: auto;
+  z-index: 90;
+}
+
+.wp-file-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wp-file-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wp-file-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--wp-text-muted);
+  margin: 0;
+}
+
+.wp-link-btn {
+  background: transparent;
+  border: none;
+  color: var(--wp-accent);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.wp-link-btn:hover {
+  background-color: var(--wp-hover);
+}
+
+.wp-flex-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.wp-flex-card {
+  position: relative;
+  flex: 1 1 165px;
+  max-width: 220px;
+  min-height: 68px;
+  background-color: var(--wp-bg-paper);
+  color: var(--wp-text-paper);
+  border: 1px solid var(--wp-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.wp-flex-card:hover,
+.wp-flex-card:focus-visible {
+  border-color: var(--wp-accent);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.wp-flex-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wp-flex-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wp-flex-card-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: var(--wp-hover);
+  color: var(--wp-text-muted);
+  line-height: 1.2;
+}
+
+.wp-flex-card-badge.is-accent {
+  color: var(--wp-accent);
+}
+
+.wp-flex-card-sub {
+  width: 100%;
+  font-size: 11px;
+  color: var(--wp-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hover info tooltip di atas card */
+.wp-hover-info {
+  position: fixed;
+  pointer-events: none;
+  z-index: 999;
+  max-width: 280px;
+  background-color: #111827;
+  color: #f9fafb;
+  border: 1px solid #374151;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  word-break: break-word;
+}
+
+.wp-empty-text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--wp-text-muted);
+}

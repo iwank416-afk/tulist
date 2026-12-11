@@ -1,0 +1,171 @@
+/* src/index.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Fallback & pengaman layout jika utility class belum ter-compile */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+}
+
+/* Cegah ikon Lucide SVG membesar penuh saat class utility belum aktif */
+svg.lucide {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.w-2\.5 { width: 10px; height: 10px; }
+.w-3 { width: 12px; height: 12px; }
+.w-3\.5 { width: 14px; height: 14px; }
+.w-4 { width: 16px; height: 16px; }
+.w-7 { width: 28px; height: 28px; }
+.h-7 { height: 28px; }
+.h-8 { height: 32px; }
+
+/* Workspace & Frosted Glass Header */
+.tulist-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: linear-gradient(135deg, #dce4ee 0%, #e4ebf3 50%, #d5dfec 100%);
+  color: #1e293b;
+}
+
+.tulist-header {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+  z-index: 30;
+}
+
+.tulist-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tulist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 5 Kartu Aksi Dokumen & Konversi */
+.tulist-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 960px) {
+  .tulist-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Floating Pill Toolbar */
+.tulist-floating-pill {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 14px;
+  margin: 0 auto 20px auto;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid #ffffff;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+}
+
+/* Kanvas Kertas A4 */
+.tulist-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 16px 40px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tulist-paper {
+  position: relative;
+  width: 820px;
+  max-width: 100%;
+  min-height: 1040px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #ffffff;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.08);
+  padding: 48px 72px;
+  user-select: text;
+}
+
+/* Status Bar Bawah */
+.tulist-footer {
+  height: 32px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.85);
+  z-index: 30;
+}
+
+/* Tag indikator blok Tiptap di samping Heading saat di-hover */
+.ProseMirror h2 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ProseMirror h2:hover::after {
+  content: "Tiptap heading";
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+/* Scrollbar halus */
+.tulist-main::-webkit-scrollbar {
+  width: 8px;
+}
+
+.tulist-main::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+/* Placeholder tipis saat flexcard kosong tanpa menyisipkan teks default */
+.ProseMirror p.is-empty:first-child::before {
+  content: "Ketik di sini atau tekan / untuk blok...";
+  color: #94a3b8;
+  pointer-events: none;
+  float: left;
+  height: 0;
+  font-style: italic;
+}
