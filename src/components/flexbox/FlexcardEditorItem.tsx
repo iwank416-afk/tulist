@@ -6,10 +6,11 @@ import Underline from '@tiptap/extension-underline';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
-import { DocSectionItem } from '../tulist/TulistBlockDndWrapper';
+//import { DocSectionItem } from '../tulist/TulistBlockDndWrapper';
+import { FlexSectionItem } from './flexboxTypes';
 
 interface FlexcardEditorItemProps {
-  item: DocSectionItem;
+ item: FlexSectionItem;
   isActive: boolean;
   isNewlyAdded?: boolean;
   onSelect: (id: string) => void;
