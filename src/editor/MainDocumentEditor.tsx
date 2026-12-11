@@ -1,5 +1,5 @@
 // src/editor/MainDocumentEditor.tsx
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useEditor, EditorContent, Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -22,6 +22,8 @@ export function MainDocumentEditor({
   onSlashChange,
   onFocusEditor,
 }: MainDocumentEditorProps) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -43,6 +45,15 @@ export function MainDocumentEditor({
     onFocus: () => {
       onFocusEditor?.();
     },
+    editorProps: {
+      attributes: {
+        class: 'prose prose-slate max-w-none focus:outline-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:leading-relaxed prose-p:text-slate-700 min-h-[500px] w-full outline-none',
+      },
+      // Mencegah Tiptap melakukan auto-scroll paksa yang membuat kursor melompat
+      handleScrollToSelection: () => {
+        return true; // false = biarkan browser menangani scroll secara natural
+      },
+    },
   });
 
   useEffect(() => {
@@ -53,15 +64,23 @@ export function MainDocumentEditor({
     };
   }, [editor, onEditorReady]);
 
+  const handleWrapperClick = (e: React.MouseEvent) => {
+    e.stopPropagation(); // Cegah klik bocor ke kertas A4
+    onFocusEditor?.();
+
+    // Hanya fokus jika yang diklik adalah area kosong pembungkus (bukan teks di dalam editor)
+    if (e.target === wrapperRef.current && editor) {
+      editor.commands.focus('end'); // Fokus ke akhir teks jika area kosong diklik
+    }
+  };
+
   return (
     <div
-      onClick={(e) => e.stopPropagation()}
-      className="min-h-[680px] rounded-xl border border-slate-200/70 bg-white px-4 py-3"
+      ref={wrapperRef}
+      onClick={handleWrapperClick}
+      className="w-full relative z-10 bg-white min-h-[600px] cursor-text"
     >
-      <EditorContent
-        editor={editor}
-        className="prose prose-slate max-w-none focus:outline-none prose-headings:font-bold prose-headings:text-slate-900 prose-p:leading-relaxed prose-p:text-slate-700"
-      />
+      <EditorContent editor={editor} />
     </div>
   );
 }
