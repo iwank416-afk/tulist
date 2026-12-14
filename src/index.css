@@ -138,6 +138,9 @@ svg.lucide {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  user-select: text;
+  -webkit-user-select: text;
+  caret-color: #0284c7;
 }
 
 .ProseMirror h2:hover::after {
@@ -149,6 +152,9 @@ svg.lucide {
   border: 1px solid #e2e8f0;
   padding: 2px 8px;
   border-radius: 6px;
+  user-select: text;
+  -webkit-user-select: text;
+  caret-color: #0284c7;
 }
 
 /* Scrollbar halus */
@@ -168,4 +174,223 @@ svg.lucide {
   float: left;
   height: 0;
   font-style: italic;
+}
+/* src/index.css */
+ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+ul[data-type="taskList"] li > label input[type="checkbox"] {
+  margin-top: 0.25rem;
+  cursor: pointer;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+  float: left;
+  height: 0;
+  font-style: italic;
+}
+
+.ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+/* src/index.css */
+.tulist-paper,
+.tulist-paper .ProseMirror,
+.tulist-paper .ProseMirror * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  padding: 10px 14px 10px 16px !important;
+  caret-color: #e11d48 !important;
+  cursor: text;
+  box-sizing: border-box;
+}
+
+/* Nuansa glitch TikTok (cyan #00f2fe + crimson #fe2c55) saat blok/seleksi aktif */
+.tulist-paper .ProseMirror ::selection,
+.tulist-paper .ProseMirror *::selection {
+  background: rgba(0, 242, 254, 0.26) !important;
+  color: #0f172a !important;
+  text-shadow:
+    -1px 0 rgba(254, 44, 85, 0.55),
+    1px 0 rgba(0, 242, 254, 0.75);
+}
+
+/* Aksen tepi kiri tipis ala split RGB saat editor sedang difokuskan */
+.tulist-paper .ProseMirror-focused {
+  caret-color: #fe2c55 !important;
+  box-shadow:
+    inset 3px 0 0 rgba(0, 242, 254, 0.7),
+    inset 6px 0 0 rgba(254, 44, 85, 0.45);
+  border-radius: 10px;
+}
+
+/* Indikator halus saat editor sedang aktif difokuskan */
+.ProseMirror-focused {
+  caret-color: #dc2626 !important;
+}
+.tulist-paper .ProseMirror > p,
+.tulist-paper .ProseMirror > h1,
+.tulist-paper .ProseMirror > h2,
+.tulist-paper .ProseMirror > h3,
+.tulist-paper .ProseMirror > ul,
+.tulist-paper .ProseMirror > ol,
+.tulist-paper .ProseMirror > blockquote,
+.tulist-paper .ProseMirror > pre {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.tulist-paper .ProseMirror p.is-editor-empty:first-child::before {
+  left: 20px;
+}/* src/index.css */
+.tulist-paper .ProseMirror {
+  padding: 10px 14px 10px 16px !important;
+  caret-color: #fe2c55 !important;
+  cursor: text;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 20;
+}
+
+/* Nuansa glitch TikTok (cyan #00f2fe + crimson #fe2c55) saat blok/seleksi aktif */
+.tulist-paper .ProseMirror ::selection,
+.tulist-paper .ProseMirror *::selection {
+  background: rgba(0, 242, 254, 0.26) !important;
+  color: #0f172a !important;
+  text-shadow:
+    -1px 0 rgba(254, 44, 85, 0.55),
+    1px 0 rgba(0, 242, 254, 0.75);
+}
+
+/* Aksen tepi kiri tipis ala split RGB saat editor sedang difokuskan */
+.tulist-paper .ProseMirror-focused {
+  caret-color: transparent !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 3px 0 0 rgba(0, 242, 254, 0.7),
+    inset 6px 0 0 rgba(254, 44, 85, 0.45);
+  border-radius: 10px;
+}
+
+.tulist-paper .ProseMirror > p,
+.tulist-paper .ProseMirror > h1,
+.tulist-paper .ProseMirror > h2,
+.tulist-paper .ProseMirror > h3,
+.tulist-paper .ProseMirror > ul,
+.tulist-paper .ProseMirror > ol,
+.tulist-paper .ProseMirror > blockquote,
+.tulist-paper .ProseMirror > pre {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.tulist-paper .ProseMirror p.is-editor-empty:first-child::before {
+  left: 20px;
+}
+
+@keyframes tulistGlitchBlink {
+  0%, 48% {
+    opacity: 1;
+    box-shadow:
+      -1px 0 0 #00f2fe,
+      1px 0 0 #fe2c55;
+  }
+  50% {
+    opacity: 0.95;
+    box-shadow:
+      -1.5px 0 0 #00f2fe,
+      1.5px 0 0 #fe2c55;
+  }
+  52%, 95% {
+    opacity: 1;
+    box-shadow:
+      -1px 0 0 #00f2fe,
+      1px 0 0 #fe2c55;
+  }
+  97%, 100% {
+    opacity: 0.1;
+    box-shadow: none;
+  }
+}
+.tulist-glitch-caret-core {
+  animation: tulistGlitchBlink 1.05s steps(1, end) infinite;
+}
+/* src/index.css */
+.tulist-paper .ProseMirror img {
+  max-width: 100%;
+  border-radius: 10px;
+  vertical-align: middle;
+}
+
+/* Mode blok: atas / bawah paragraf */
+.tulist-paper .ProseMirror img[data-layout-mode="above"],
+.tulist-paper .ProseMirror img[data-layout-mode="below"] {
+  display: block;
+  margin: 0.75rem 0;
+}
+
+/* Mode menyatu di dalam paragraf */
+.tulist-paper .ProseMirror img[data-layout-mode="inline"] {
+  display: inline-block;
+  margin: 0 0.25rem;
+}
+
+/* Terapkan width & height jika diisi */
+.tulist-paper .ProseMirror img[data-width] {
+  width: calc(attr(data-width number) * 1px);
+}
+.tulist-paper .ProseMirror img[data-height] {
+  height: calc(attr(data-height number) * 1px);
+}
+.tulist-paper [data-page-break="true"] {
+  clear: both;
+}
+.tulist-paper .ProseMirror .tableWrapper {
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.tulist-paper .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.tulist-paper .ProseMirror th,
+.tulist-paper .ProseMirror td {
+  border: 1px solid #94a3b8;
+  padding: 0.45rem 0.65rem;
+  min-width: 3rem;
+  vertical-align: top;
+  position: relative;
+}
+
+.tulist-paper .ProseMirror th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  text-align: left;
+}
+
+.tulist-paper .ProseMirror .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: 0;
+  width: 4px;
+  background-color: #0ea5e9;
+  pointer-events: none;
 }

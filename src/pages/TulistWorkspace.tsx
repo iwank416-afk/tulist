@@ -2,6 +2,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { MainDocumentEditor } from '../editor/MainDocumentEditor';
+import { TulistActiveImageBar } from '@/components/tulist/TulistActiveImageBar';
+import { TulistActiveTableBar } from '../components/tulist/TulistActiveTableBar';
+import { TulistInsertTableDialog } from '../components/tulist/TulistInsertTableDialog';
+import { TulistFontControls } from '../components/tulist/TulistFontControls';
 import {
   Undo2,
   Redo2,
@@ -15,9 +19,8 @@ import {
   List,
   ListOrdered,
   CheckSquare,
-  Table,
+  Table as TableIcon,
   Link2,
-  Image as ImageIcon,
   ZoomIn,
   ZoomOut,
   Zap,
@@ -29,10 +32,33 @@ import { TulistContextMenu } from '../components/tulist/TulistContextMenu';
 import { FlexcardEditorItem } from '../components/flexbox/FlexcardEditorItem';
 import { useFlexboxWorkspace } from '../components/flexbox/useFlexboxWorkspace';
 import { FlexboxToolbar } from '../components/flexbox/FlexboxToolbar';
+import { TulistImagePickerButton } from '@/components/tulist/TulistImagePickerButton';
+import { TulistGlitchCaret } from '@/components/tulist/TulistGlitchCaret';
 
 const PAGE_HEIGHT_PX = 1080;
 
+// ============================================================================
+// KOMPONEN UTAMA: TulistWorkspace
+// ----------------------------------------------------------------------------
+// Titik masuk seluruh workspace. Struktur render:
+//   1. <TulistBackstageDrawer />        -> drawer "backstage" (File, Home, dll.)
+//   2. <main>                            -> scroll area + floating pill toolbar
+//        - TulistFloatingPillToolbar     -> toolbar format & insert (lihat banner)
+//        - Paper canvas (ref=paperRef)
+//            - TulistGlitchCaret
+//            - Page break lines
+//            - Mode toggle (document/flexbox) + FlexboxToolbar
+//            - Mode document : TulistActiveImageBar, TulistActiveTableBar,
+//                              TulistInsertTableDialog, MainDocumentEditor
+//            - Mode flexbox  : TulistBlockDndWrapper -> FlexcardEditorItem
+//            - Slash menu
+//   3. <TulistContextMenu />
+//   4. <footer>                          -> status bar / zoom / save status
+// ============================================================================
 export default function TulistWorkspace() {
+  // --------------------------------------------------------------------------
+  // STATE UTAMA (tab, backstage, judul, save, zoom, menu, halaman, mode)
+  // --------------------------------------------------------------------------
   const [activeTab, setActiveTab] = useState('Home');
   const [showBackstage, setShowBackstage] = useState(true);
   const [docTitle, setDocTitle] = useState('Dokumen Baru');
@@ -42,15 +68,19 @@ export default function TulistWorkspace() {
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0 });
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [workspaceMode, setWorkspaceMode] = useState<'document' | 'flexbox'>('document');
-
+  const [isTableDialogOpen, setIsTableDialogOpen] = useState(false);
   const editorsMapRef = useRef<Record<string, Editor | null>>({});
   const paperRef = useRef<HTMLDivElement | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
+  const [isEditorFocused, setIsEditorFocused] = useState(false);
 
   const markDirty = useCallback(() => {
     setIsSaved(false);
   }, []);
 
+  // --------------------------------------------------------------------------
+  // HOOK FLEXBOX (state sections, align, snap, auto-add, tinggi konten)
+  // --------------------------------------------------------------------------
   const {
     autoAddFlexcard,
     setAutoAddFlexcard,
@@ -59,7 +89,6 @@ export default function TulistWorkspace() {
     activeSectionId,
     setActiveSectionId,
     activeSection,
-    activeEditor,
     contentHeight,
     setContentHeight,
     totalPages: flexTotalPages,
@@ -78,7 +107,9 @@ export default function TulistWorkspace() {
 
   const [mainDocText, setMainDocText] = useState({ html: '<p></p>', plainText: '' });
 
-  // Hitung tinggi konten aktual di dalam paperRef (mengabaikan paksaan minHeight halaman)
+  // --------------------------------------------------------------------------
+  // PENGUKURAN TINGGI KERTAS (ResizeObserver + RAF)
+  // --------------------------------------------------------------------------
   const measurePaperContentHeight = useCallback(() => {
     const paperEl = paperRef.current;
     if (!paperEl) return;
@@ -94,7 +125,6 @@ export default function TulistWorkspace() {
       }
     }
 
-    // Tambahkan padding bawah kertas (~56px)
     const measured = Math.max(PAGE_HEIGHT_PX, maxBottom + 56);
     setContentHeight(measured);
   }, [setContentHeight]);
@@ -147,6 +177,9 @@ export default function TulistWorkspace() {
     setMainDocText({ html, plainText });
   }, []);
 
+  // --------------------------------------------------------------------------
+  // SCROLL -> DETEKSI HALAMAN AKTIF
+  // --------------------------------------------------------------------------
   const handleMainScroll = useCallback(() => {
     const mainEl = mainScrollRef.current;
     if (!mainEl) return;
@@ -159,10 +192,29 @@ export default function TulistWorkspace() {
     setCurrentPage((prev) => (prev !== detectedPage ? detectedPage : prev));
   }, [zoom, totalPages]);
 
+  // --------------------------------------------------------------------------
+  // EDITOR REGISTRY (mainEditor + sections editor)
+  // --------------------------------------------------------------------------
+  const [mainEditor, setMainEditor] = useState<Editor | null>(null);
+  const [, setEditorSyncTick] = useState(0);
+
   const handleEditorReady = useCallback((id: string, editorInstance: Editor | null) => {
     editorsMapRef.current[id] = editorInstance;
+    if (id === 'main-doc') {
+      setMainEditor(editorInstance);
+    }
+    setEditorSyncTick((prev) => prev + 1);
   }, []);
 
+  // activeEditor = sumber tunggal untuk semua aksi toolbar & context menu
+  const activeEditor: Editor | null =
+    workspaceMode === 'document'
+      ? mainEditor ?? editorsMapRef.current['main-doc'] ?? null
+      : editorsMapRef.current[activeSectionId] ?? null;
+
+  // --------------------------------------------------------------------------
+  // HANDLER KONTEN & SECTION
+  // --------------------------------------------------------------------------
   const handleContentChange = useCallback(
     (id: string, html: string, plainText: string) => {
       setIsSaved(false);
@@ -173,17 +225,21 @@ export default function TulistWorkspace() {
     [setSections]
   );
 
+  // --------------------------------------------------------------------------
+  // CONTEXT MENU & CANVAS CLICK
+  // --------------------------------------------------------------------------
   const closeContextMenu = () => {
     setContextMenu((prev) => (prev.visible ? { ...prev, visible: false } : prev));
   };
 
-  const handleEditorAreaClick = (e: React.MouseEvent) => {
+  const handleEditorAreaClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
     closeContextMenu();
-    setShowBackstage(false);
 
     if (workspaceMode === 'flexbox' && autoAddFlexcard) {
-      e.stopPropagation();
-      addNewFlexcard(true);
+      if (!(e.target as HTMLElement).closest('[data-section-id], .ProseMirror')) {
+        addNewFlexcard(true);
+      }
     }
   };
 
@@ -191,6 +247,7 @@ export default function TulistWorkspace() {
     (id: string) => {
       closeContextMenu();
       setShowBackstage(false);
+      setIsEditorFocused(true);
       setActiveSectionId(id);
 
       const paperEl = paperRef.current;
@@ -206,9 +263,11 @@ export default function TulistWorkspace() {
     [setActiveSectionId, totalPages]
   );
 
-  const handleOutsideCanvasClick = () => {
+  const handleOutsideCanvasClick = (e: React.MouseEvent<HTMLElement>) => {
     closeContextMenu();
-    activeEditor?.commands.blur();
+    if (!(e.target as HTMLElement).closest('.tulist-paper')) {
+      setIsEditorFocused(false);
+    }
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -218,6 +277,21 @@ export default function TulistWorkspace() {
       x: e.clientX,
       y: e.clientY,
     });
+  };
+
+  // --------------------------------------------------------------------------
+  // AKSI TIPTAP DARI CONTEXT MENU (link, copy, cut, paste, delete section)
+  // --------------------------------------------------------------------------
+  const handleSetLink = () => {
+    if (!activeEditor) return;
+    const previousUrl = activeEditor.getAttributes('link').href as string | undefined;
+    const url = window.prompt('Masukkan URL tautan:', previousUrl ?? 'https://');
+    if (url === null) return;
+    if (url.trim() === '') {
+      activeEditor.chain().focus().unsetLink().run();
+      return;
+    }
+    activeEditor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
   };
 
   const handleCopySelection = async () => {
@@ -255,6 +329,9 @@ export default function TulistWorkspace() {
     setActiveSectionId(remaining[0].id);
   };
 
+  // --------------------------------------------------------------------------
+  // SLASH MENU (block insert cepat)
+  // --------------------------------------------------------------------------
   const insertSlashBlock = (type: 'heading' | 'list' | 'code') => {
     if (!activeEditor) return;
     const { from } = activeEditor.state.selection;
@@ -270,6 +347,9 @@ export default function TulistWorkspace() {
     setSlashMenuOpen(false);
   };
 
+  // --------------------------------------------------------------------------
+  // STATISTIK TEKS (kata / karakter)
+  // --------------------------------------------------------------------------
   const activePlainText =
     workspaceMode === 'flexbox'
       ? sections.map((s) => s.plainText ?? s.html.replace(/<[^>]+>/g, ' ')).join(' ')
@@ -284,14 +364,20 @@ export default function TulistWorkspace() {
     (_, i) => i + 2
   );
 
-  // Kompensasi tinggi luar karena CSS transform: scale() tidak mengubah layout box height
   const scaledPaperHeightPx = Math.round(totalPages * PAGE_HEIGHT_PX * (zoom / 100));
 
+  // ==========================================================================
+  // RENDER
+  // ==========================================================================
   return (
     <div
       onClick={closeContextMenu}
       className="tulist-app flex flex-col h-screen bg-gradient-to-br from-[#dce4ee] via-[#e4ebf3] to-[#d5dfec] text-slate-800 overflow-hidden select-none font-sans"
     >
+      {/* ====================================================================
+          [SECTION 1] BACKSTAGE DRAWER
+          File / Home / dsb. Drawer ini bisa ditutup dengan prop showBackstage.
+      ==================================================================== */}
       <TulistBackstageDrawer
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -310,7 +396,20 @@ export default function TulistWorkspace() {
         onContextMenu={handleContextMenu}
         className="tulist-main flex-1 overflow-y-auto py-5 px-4 flex flex-col items-center"
       >
-        {/* Floating Pill Toolbar */}
+        {/* ==================================================================
+            [SECTION 2] FLOATING PILL TOOLBAR
+            ------------------------------------------------------------------
+            Ini toolbar utama formatting & insert. Group dipisah dengan
+            <Divider />:
+              a) Undo / Redo
+              b) Block/Heading
+              c) Text marks: Bold, Italic, Underline, Strike, Code, Blockquote
+              d) Lists: Bullet, Ordered, Task
+              e) INSERT GROUP: Table default, Table custom, Link, Image
+            ------------------------------------------------------------------
+            👉 Saat menambah fitur Tiptap baru, biasanya di sinilah tempatnya
+               (tambahkan PillBtn + handler activeEditor.chain()...).
+        ================================================================== */}
         <div
           onClick={(e) => {
             e.stopPropagation();
@@ -318,11 +417,13 @@ export default function TulistWorkspace() {
           }}
           className="tulist-floating-pill sticky top-0 z-20 mb-5 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-xl border border-white shadow-[0_8px_28px_rgba(15,23,42,0.08)]"
         >
+          {/* --- (a) Undo / Redo ------------------------------------------- */}
           <PillBtn onClick={() => activeEditor?.chain().focus().undo().run()} icon={Undo2} title="Undo" />
           <PillBtn onClick={() => activeEditor?.chain().focus().redo().run()} icon={Redo2} title="Redo" />
 
           <Divider />
 
+          {/* --- (b) Block / Heading --------------------------------------- */}
           <button
             type="button"
             onClick={() => activeEditor?.chain().focus().toggleHeading({ level: 2 }).run()}
@@ -334,6 +435,7 @@ export default function TulistWorkspace() {
 
           <Divider />
 
+          {/* --- (c) TEXT MARKS ------------------------------------------- */}
           <PillBtn
             onClick={() => activeEditor?.chain().focus().toggleBold().run()}
             active={Boolean(activeEditor?.isActive('bold'))}
@@ -373,6 +475,7 @@ export default function TulistWorkspace() {
 
           <Divider />
 
+          {/* --- (d) LISTS ------------------------------------------------- */}
           <PillBtn
             onClick={() => activeEditor?.chain().focus().toggleBulletList().run()}
             active={Boolean(activeEditor?.isActive('bulletList'))}
@@ -394,9 +497,42 @@ export default function TulistWorkspace() {
 
           <Divider />
 
-          <PillBtn onClick={() => {}} icon={Table} title="Insert Table" />
-          <PillBtn onClick={() => {}} icon={Link2} title="Link" />
-          <PillBtn onClick={() => {}} icon={ImageIcon} title="Image" />
+          {/* ==============================================================
+              [SECTION 2e] INSERT GROUP
+              --------------------------------------------------------------
+              Tombol-tombol yang menyisipkan konten baru. Tambahkan di sini
+              jika Anda membuat fitur insert baru (mis. image, table, dsb).
+          ============================================================== */}
+          {/* Tombol default 3x3 */}
+          <button
+            type="button"
+            title="Sisipkan Tabel (3×3)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() =>
+              activeEditor
+                ?.chain()
+                .focus()
+                .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+                .run()
+            }
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full text-slate-600 hover:bg-slate-100 transition"
+          >
+            <TableIcon className="w-4 h-4" />
+          </button>
+
+          {/* Tombol buka dialog jumlah row & column spesifik */}
+          <button
+            type="button"
+            title="Sisipkan Tabel Kustom (Jumlah Baris & Kolom)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setIsTableDialogOpen(true)}
+            className="px-1.5 py-1 text-[11px] font-medium rounded hover:bg-slate-100 text-slate-600"
+          >
+            +Row/Col
+          </button>
+
+          <PillBtn onClick={handleSetLink} icon={Link2} title="Link" />
+          <TulistImagePickerButton editor={activeEditor} />
 
           <div className="ml-2 pl-2 border-l border-slate-200">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100/90 text-slate-600 border border-slate-200/70">
@@ -410,7 +546,12 @@ export default function TulistWorkspace() {
           style={{ height: `${scaledPaperHeightPx}px` }}
           className="w-full flex justify-center shrink-0"
         >
-          {/* A4 Paper Canvas */}
+          {/* ============================================================
+              [SECTION 3] PAPER CANVAS
+              ------------------------------------------------------------
+              Kanvas A4 tempat editor & flexbox dirender. Semua konten
+              di-scale dengan CSS transform (transformOrigin top center).
+          ============================================================ */}
           <div
             ref={paperRef}
             onClick={handleEditorAreaClick}
@@ -421,7 +562,15 @@ export default function TulistWorkspace() {
             }}
             className="tulist-paper relative w-[820px] bg-white rounded-2xl shadow-[0_12px_40px_rgba(15,23,42,0.08)] border border-white px-20 py-14 select-text transition-transform"
           >
-            {/* Garis Pemisah Halaman Otomatis */}
+            {/* --- Glitch caret overlay ------------------------------- */}
+            <TulistGlitchCaret
+              editor={activeEditor}
+              paperRef={paperRef}
+              zoom={zoom}
+              isFocused={isEditorFocused}
+            />
+
+            {/* --- Garis Pemisah Halaman Otomatis --------------------- */}
             {pageBreakLines.map((pageNum) => (
               <div
                 key={pageNum}
@@ -441,6 +590,12 @@ export default function TulistWorkspace() {
               </div>
             ))}
 
+            {/* ==========================================================
+                [SECTION 4] MODE TOGGLE + PAGE INFO
+                ----------------------------------------------------------
+                Tombol switch document <-> flexbox, FlexboxToolbar (mode
+                flexbox), dan indikator halaman aktif.
+            ========================================================== */}
             <div
               onClick={(e) => e.stopPropagation()}
               className="flex items-center justify-between gap-2 mb-6 relative z-20"
@@ -472,6 +627,16 @@ export default function TulistWorkspace() {
               </span>
             </div>
 
+            {/* ==========================================================
+                [SECTION 5] EDITOR AREA
+                ----------------------------------------------------------
+                Dua mode:
+                - flexbox  : TulistBlockDndWrapper + FlexcardEditorItem
+                - document : extension bars + MainDocumentEditor
+                ----------------------------------------------------------
+                👉 Fitur Tiptap baru yang butuh overlay UI (mis. image bar,
+                   table bar) ditempatkan di mode document di bawah.
+            ========================================================== */}
             {workspaceMode === 'flexbox' ? (
               <TulistBlockDndWrapper
                 sections={sections}
@@ -500,17 +665,37 @@ export default function TulistWorkspace() {
                 )}
               />
             ) : (
-              <MainDocumentEditor
-                onEditorReady={(inst) => handleEditorReady('main-doc', inst)}
-                onContentChange={handleMainDocChange}
-                onSlashChange={setSlashMenuOpen}
-                onFocusEditor={() => {
-                  closeContextMenu();
-                  setShowBackstage(false);
-                }}
-              />
+              <>
+                {/* --- Extension overlay bars (mode document) ---------- */}
+                <TulistActiveImageBar
+                  editor={activeEditor}
+                  paperRef={paperRef}
+                  zoom={zoom}
+                />
+
+                <TulistActiveTableBar editor={activeEditor} />
+                <TulistInsertTableDialog
+                  editor={activeEditor}
+                  open={isTableDialogOpen}
+                  onClose={() => setIsTableDialogOpen(false)}
+                />
+                <TulistFontControls editor={activeEditor} />
+
+                {/* --- Main Tiptap editor ----------------------------- */}
+                <MainDocumentEditor
+                  onEditorReady={(inst) => handleEditorReady('main-doc', inst)}
+                  onContentChange={handleMainDocChange}
+                  onSlashChange={setSlashMenuOpen}
+                  onFocusEditor={() => {
+                    closeContextMenu();
+                    setShowBackstage(false);
+                    setIsEditorFocused(true);
+                  }}
+                />
+              </>
             )}
 
+            {/* --- Slash menu (block insert cepat) ------------------- */}
             {slashMenuOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
@@ -543,6 +728,12 @@ export default function TulistWorkspace() {
         </div>
       </main>
 
+      {/* ====================================================================
+          [SECTION 6] CONTEXT MENU
+          ----------------------------------------------------------------
+          Klik kanan di kanvas memunculkan menu: Bold, Italic, Copy, Cut,
+          Paste, Delete Section. Handler memakai `activeEditor`.
+      ==================================================================== */}
       <TulistContextMenu
         menu={contextMenu}
         onClose={closeContextMenu}
@@ -554,6 +745,12 @@ export default function TulistWorkspace() {
         onDeleteSection={handleDeleteActiveSection}
       />
 
+      {/* ====================================================================
+          [SECTION 7] FOOTER / STATUS BAR
+          ----------------------------------------------------------------
+          Info halaman, jumlah kata/karakter, bahasa, versi engine, zoom
+          slider, dan status simpan.
+      ==================================================================== */}
       <footer className="tulist-footer h-8 bg-white/75 backdrop-blur-xl border-t border-white/80 px-4 flex items-center justify-between text-[11px] text-slate-600 z-30">
         <div className="flex items-center gap-3">
           <span>
