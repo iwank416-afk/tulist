@@ -422,6 +422,12 @@ export default function TulistWorkspace() {
           <PillBtn onClick={() => activeEditor?.chain().focus().redo().run()} icon={Redo2} title="Redo" />
 
           <Divider />
+          <span className="h-4 w-px bg-slate-200 mx-0.5" />
+
+          {/* Menu Font & Ukuran Font masuk di sini (setelah Redo, sebelum Block /Heading) */}
+          <TulistFontControls editor={activeEditor} />
+
+          <span className="h-4 w-px bg-slate-200 mx-0.5" />
 
           {/* --- (b) Block / Heading --------------------------------------- */}
           <button
@@ -679,7 +685,7 @@ export default function TulistWorkspace() {
                   open={isTableDialogOpen}
                   onClose={() => setIsTableDialogOpen(false)}
                 />
-                <TulistFontControls editor={activeEditor} />
+                {/* <TulistFontControls editor={activeEditor} /> */}
 
                 {/* --- Main Tiptap editor ----------------------------- */}
                 <MainDocumentEditor

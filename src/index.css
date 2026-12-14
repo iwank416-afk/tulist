@@ -3,7 +3,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Fallback & pengaman layout jika utility class belum ter-compile */
+/* Base & layout fallback */
 html,
 body,
 #root {
@@ -13,7 +13,7 @@ body,
   font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
 }
 
-/* Cegah ikon Lucide SVG membesar penuh saat class utility belum aktif */
+/* Cegah ikon Lucide SVG membesar penuh saat utility belum aktif */
 svg.lucide {
   width: 16px;
   height: 16px;
@@ -61,7 +61,7 @@ svg.lucide {
   gap: 8px;
 }
 
-/* 5 Kartu Aksi Dokumen & Konversi */
+/* Kartu Aksi Dokumen & Konversi */
 .tulist-cards-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -94,7 +94,7 @@ svg.lucide {
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
 }
 
-/* Kanvas Kertas A4 */
+/* Kanvas Kertas & Area Editor */
 .tulist-main {
   flex: 1;
   overflow-y: auto;
@@ -102,6 +102,15 @@ svg.lucide {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.tulist-main::-webkit-scrollbar {
+  width: 8px;
+}
+
+.tulist-main::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
 }
 
 .tulist-paper {
@@ -115,36 +124,80 @@ svg.lucide {
   box-shadow: 0 12px 40px rgba(15, 23, 42, 0.08);
   padding: 48px 72px;
   user-select: text;
+  -webkit-user-select: text;
 }
 
-/* Status Bar Bawah */
-.tulist-footer {
-  height: 32px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #475569;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(16px);
-  border-top: 1px solid rgba(255, 255, 255, 0.85);
-  z-index: 30;
+.tulist-paper .ProseMirror {
+  padding: 10px 14px 10px 16px;
+  caret-color: #fe2c55;
+  cursor: text;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 20;
+  word-spacing: normal;
+  letter-spacing: normal;
 }
 
-/* Tag indikator blok Tiptap di samping Heading saat di-hover */
+.tulist-paper .ProseMirror p,
+.tulist-paper .ProseMirror span {
+  word-spacing: normal;
+  letter-spacing: normal;
+}
+
+.tulist-paper .ProseMirror > p,
+.tulist-paper .ProseMirror > h1,
+.tulist-paper .ProseMirror > h2,
+.tulist-paper .ProseMirror > h3,
+.tulist-paper .ProseMirror > ul,
+.tulist-paper .ProseMirror > ol,
+.tulist-paper .ProseMirror > blockquote,
+.tulist-paper .ProseMirror > pre {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+/* Seleksi & Fokus Editor */
+.tulist-paper .ProseMirror ::selection,
+.tulist-paper .ProseMirror *::selection {
+  background: rgba(0, 242, 254, 0.26);
+  color: #0f172a;
+  text-shadow:
+    -1px 0 rgba(254, 44, 85, 0.55),
+    1px 0 rgba(0, 242, 254, 0.75);
+}
+
+.tulist-paper .ProseMirror-focused {
+  caret-color: transparent;
+  border-radius: 10px;
+  box-shadow:
+    inset 3px 0 0 rgba(0, 242, 254, 0.7),
+    inset 6px 0 0 rgba(254, 44, 85, 0.45);
+}
+
+/* Placeholder */
+.ProseMirror p.is-empty:first-child::before,
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+  float: left;
+  height: 0;
+  font-style: italic;
+}
+
+.tulist-paper .ProseMirror p.is-editor-empty:first-child::before {
+  left: 20px;
+}
+
+/* Heading Hover Indicator */
 .ProseMirror h2 {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  user-select: text;
-  -webkit-user-select: text;
   caret-color: #0284c7;
 }
 
 .ProseMirror h2:hover::after {
   content: "Tiptap heading";
+  margin-left: 0.75rem;
   font-size: 11px;
   font-weight: 500;
   color: #64748b;
@@ -152,30 +205,9 @@ svg.lucide {
   border: 1px solid #e2e8f0;
   padding: 2px 8px;
   border-radius: 6px;
-  user-select: text;
-  -webkit-user-select: text;
-  caret-color: #0284c7;
 }
 
-/* Scrollbar halus */
-.tulist-main::-webkit-scrollbar {
-  width: 8px;
-}
-
-.tulist-main::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.45);
-  border-radius: 9999px;
-}
-/* Placeholder tipis saat flexcard kosong tanpa menyisipkan teks default */
-.ProseMirror p.is-empty:first-child::before {
-  content: "Ketik di sini atau tekan / untuk blok...";
-  color: #94a3b8;
-  pointer-events: none;
-  float: left;
-  height: 0;
-  font-style: italic;
-}
-/* src/index.css */
+/* Task List */
 ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.25rem;
@@ -193,115 +225,7 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
   cursor: pointer;
 }
 
-.ProseMirror p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  color: #94a3b8;
-  pointer-events: none;
-  float: left;
-  height: 0;
-  font-style: italic;
-}
-
-.ProseMirror img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 10px;
-}
-/* src/index.css */
-.tulist-paper,
-.tulist-paper .ProseMirror,
-.tulist-paper .ProseMirror * {
-  user-select: text !important;
-  -webkit-user-select: text !important;
-  padding: 10px 14px 10px 16px !important;
-  caret-color: #e11d48 !important;
-  cursor: text;
-  box-sizing: border-box;
-}
-
-/* Nuansa glitch TikTok (cyan #00f2fe + crimson #fe2c55) saat blok/seleksi aktif */
-.tulist-paper .ProseMirror ::selection,
-.tulist-paper .ProseMirror *::selection {
-  background: rgba(0, 242, 254, 0.26) !important;
-  color: #0f172a !important;
-  text-shadow:
-    -1px 0 rgba(254, 44, 85, 0.55),
-    1px 0 rgba(0, 242, 254, 0.75);
-}
-
-/* Aksen tepi kiri tipis ala split RGB saat editor sedang difokuskan */
-.tulist-paper .ProseMirror-focused {
-  caret-color: #fe2c55 !important;
-  box-shadow:
-    inset 3px 0 0 rgba(0, 242, 254, 0.7),
-    inset 6px 0 0 rgba(254, 44, 85, 0.45);
-  border-radius: 10px;
-}
-
-/* Indikator halus saat editor sedang aktif difokuskan */
-.ProseMirror-focused {
-  caret-color: #dc2626 !important;
-}
-.tulist-paper .ProseMirror > p,
-.tulist-paper .ProseMirror > h1,
-.tulist-paper .ProseMirror > h2,
-.tulist-paper .ProseMirror > h3,
-.tulist-paper .ProseMirror > ul,
-.tulist-paper .ProseMirror > ol,
-.tulist-paper .ProseMirror > blockquote,
-.tulist-paper .ProseMirror > pre {
-  padding-left: 4px;
-  padding-right: 4px;
-}
-
-.tulist-paper .ProseMirror p.is-editor-empty:first-child::before {
-  left: 20px;
-}/* src/index.css */
-.tulist-paper .ProseMirror {
-  padding: 10px 14px 10px 16px !important;
-  caret-color: #fe2c55 !important;
-  cursor: text;
-  box-sizing: border-box;
-  position: relative;
-  z-index: 20;
-}
-
-/* Nuansa glitch TikTok (cyan #00f2fe + crimson #fe2c55) saat blok/seleksi aktif */
-.tulist-paper .ProseMirror ::selection,
-.tulist-paper .ProseMirror *::selection {
-  background: rgba(0, 242, 254, 0.26) !important;
-  color: #0f172a !important;
-  text-shadow:
-    -1px 0 rgba(254, 44, 85, 0.55),
-    1px 0 rgba(0, 242, 254, 0.75);
-}
-
-/* Aksen tepi kiri tipis ala split RGB saat editor sedang difokuskan */
-.tulist-paper .ProseMirror-focused {
-  caret-color: transparent !important;
-  border-radius: 10px;
-  box-shadow:
-    inset 3px 0 0 rgba(0, 242, 254, 0.7),
-    inset 6px 0 0 rgba(254, 44, 85, 0.45);
-  border-radius: 10px;
-}
-
-.tulist-paper .ProseMirror > p,
-.tulist-paper .ProseMirror > h1,
-.tulist-paper .ProseMirror > h2,
-.tulist-paper .ProseMirror > h3,
-.tulist-paper .ProseMirror > ul,
-.tulist-paper .ProseMirror > ol,
-.tulist-paper .ProseMirror > blockquote,
-.tulist-paper .ProseMirror > pre {
-  padding-left: 4px;
-  padding-right: 4px;
-}
-
-.tulist-paper .ProseMirror p.is-editor-empty:first-child::before {
-  left: 20px;
-}
-
+/* Glitch Caret Animation */
 @keyframes tulistGlitchBlink {
   0%, 48% {
     opacity: 1;
@@ -326,47 +250,40 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
     box-shadow: none;
   }
 }
+
 .tulist-glitch-caret-core {
   animation: tulistGlitchBlink 1.05s steps(1, end) infinite;
 }
-/* src/index.css */
+
+/* Gambar & Page Break */
+.ProseMirror img,
 .tulist-paper .ProseMirror img {
   max-width: 100%;
+  height: auto;
   border-radius: 10px;
   vertical-align: middle;
 }
 
-/* Mode blok: atas / bawah paragraf */
 .tulist-paper .ProseMirror img[data-layout-mode="above"],
 .tulist-paper .ProseMirror img[data-layout-mode="below"] {
   display: block;
   margin: 0.75rem 0;
 }
 
-/* Mode menyatu di dalam paragraf */
 .tulist-paper .ProseMirror img[data-layout-mode="inline"] {
   display: inline-block;
   margin: 0 0.25rem;
 }
 
-/* Terapkan width & height jika diisi */
-.tulist-paper .ProseMirror img[data-width] {
-  width: calc(attr(data-width number) * 1px);
-}
-.tulist-paper .ProseMirror img[data-height] {
-  height: calc(attr(data-height number) * 1px);
-}
 .tulist-paper [data-page-break="true"] {
   clear: both;
 }
-.tulist-paper .ProseMirror .tableWrapper {
-  overflow-x: auto;
-  margin: 0.75rem 0;
-}
 
+/* Tabel */
 .tulist-paper .ProseMirror table {
   width: 100%;
   border-collapse: collapse;
+  margin: 0.75rem 0;
   table-layout: fixed;
 }
 
@@ -385,12 +302,17 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
   text-align: left;
 }
 
-.tulist-paper .ProseMirror .column-resize-handle {
-  position: absolute;
-  top: 0;
-  right: -2px;
-  bottom: 0;
-  width: 4px;
-  background-color: #0ea5e9;
-  pointer-events: none;
+/* Status Bar Bawah */
+.tulist-footer {
+  height: 32px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.85);
+  z-index: 30;
 }

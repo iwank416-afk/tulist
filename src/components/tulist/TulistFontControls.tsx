@@ -59,54 +59,64 @@ export function TulistFontControls({ editor }: TulistFontControlsProps) {
   const activeFontFamily = textStyleAttrs.fontFamily ?? '';
   const activeFontSize = textStyleAttrs.fontSize ?? '';
 
-  const handleFontFamilyChange = (value: string) => {
-    if (!value) {
-      editor.chain().focus().unsetFontFamily().run();
-      return;
-    }
-    editor.chain().focus().setFontFamily(value).run();
-  };
+    const handleFontFamilyChange = (
+  value: string,
+  selectEl?: HTMLSelectElement | null
+) => {
+  selectEl?.blur();
+  if (!editor || editor.isDestroyed) return;
+  if (!value) {
+    editor.chain().focus().unsetFontFamily().run();
+    return;
+  }
+  editor.chain().focus().setFontFamily(value).run();
+};
 
-  const handleFontSizeChange = (value: string) => {
-    if (!value) {
-      editor.chain().focus().unsetFontSize().run();
-      return;
-    }
-    editor.chain().focus().setFontSize(value).run();
-  };
+    const handleFontSizeChange = (
+  value: string,
+  selectEl?: HTMLSelectElement | null
+) => {
+  selectEl?.blur();
+  if (!editor || editor.isDestroyed) return;
+  if (!value) {
+    editor.chain().focus().unsetFontSize().run();
+    return;
+  }
+  editor.chain().focus().setFontSize(value).run();
+};
 
   return (
     <div
-      onMouseDown={(e) => e.stopPropagation()}
-      className="inline-flex items-center gap-1.5"
-    >
-      <select
-        aria-label="Jenis Font"
-        title="Jenis Font"
-        value={activeFontFamily}
-        onChange={(e) => handleFontFamilyChange(e.target.value)}
-        className="h-7 max-w-[145px] px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500"
-      >
-        {FONT_FAMILIES.map((f) => (
-          <option key={f.label} value={f.value}>
-            {f.label}
-          </option>
-        ))}
-      </select>
+  onMouseDown={(e) => e.stopPropagation()}
+  className="inline-flex items-center gap-1 shrink-0"
+>
+  <select
+  aria-label="Jenis Font"
+  title="Jenis Font"
+  value={activeFontFamily}
+  onChange={(e) => handleFontFamilyChange(e.target.value, e.currentTarget)}
+  className="h-7 max-w-[132px] px-1.5 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500"
+>
+  {FONT_FAMILIES.map((f) => (
+    <option key={f.label} value={f.value}>
+      {f.label}
+    </option>
+  ))}
+</select>
 
-      <select
-        aria-label="Ukuran Font"
-        title="Ukuran Font"
-        value={activeFontSize}
-        onChange={(e) => handleFontSizeChange(e.target.value)}
-        className="h-7 w-[82px] px-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500"
-      >
-        {FONT_SIZES.map((s) => (
-          <option key={s.label} value={s.value}>
-            {s.label}
-          </option>
-        ))}
-      </select>
-    </div>
+  <select
+  aria-label="Ukuran Font"
+  title="Ukuran Font"
+  value={activeFontSize}
+  onChange={(e) => handleFontSizeChange(e.target.value, e.currentTarget)}
+  className="h-7 w-[74px] px-1.5 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500"
+>
+  {FONT_SIZES.map((s) => (
+    <option key={s.label} value={s.value}>
+      {s.label}
+    </option>
+  ))}
+</select>
+</div>
   );
 }
