@@ -1,3 +1,4 @@
+// src/components/tulist/TulistBlockMenu.tsx
 import React, { useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { ChevronDown } from 'lucide-react';
@@ -88,9 +89,20 @@ export function TulistBlockMenu({ editor }: TulistBlockMenuProps) {
 
   useEffect(() => {
     if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener('click', close);
-    return () => window.removeEventListener('click', close);
+
+    const handleClickOutside = () => setOpen(false);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    window.addEventListener('click', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [open]);
 
   if (!editor || editor.isDestroyed) {
@@ -122,11 +134,13 @@ export function TulistBlockMenu({ editor }: TulistBlockMenuProps) {
       case 'orderedList':
         chain.toggleOrderedList().run();
         break;
-      case 'taskList':
-        if (typeof (chain as unknown as { toggleTaskList?: () => typeof chain }).toggleTaskList === 'function') {
-          (chain as unknown as { toggleTaskList: () => typeof chain }).toggleTaskList().run();
-        }
+      case 'taskList': {
+        const taskChain = chain as unknown as {
+          toggleTaskList?: () => { run: () => boolean };
+        };
+        taskChain.toggleTaskList?.().run();
         break;
+      }
       case 'blockquote':
         chain.toggleBlockquote().run();
         break;
@@ -152,8 +166,8 @@ export function TulistBlockMenu({ editor }: TulistBlockMenuProps) {
         onClick={() => setOpen((v) => !v)}
         className="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100"
       >
-        <span>{activeLabel}</span>
-        <ChevronDown className="w-3.5 h-3.5 text-slate-500"/>
+        <span className="max-w-[110px] truncate">{activeLabel}</span>
+        <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0"/>
       </button>
 
       {open && (

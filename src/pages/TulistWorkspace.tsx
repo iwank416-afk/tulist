@@ -16,7 +16,7 @@ import {
   Strikethrough,
   Code,
   Quote,
-  List,
+  
   ListOrdered,
   CheckSquare,
   Table as TableIcon,
@@ -34,6 +34,7 @@ import { useFlexboxWorkspace } from '../components/flexbox/useFlexboxWorkspace';
 import { FlexboxToolbar } from '../components/flexbox/FlexboxToolbar';
 import { TulistImagePickerButton } from '@/components/tulist/TulistImagePickerButton';
 import { TulistGlitchCaret } from '@/components/tulist/TulistGlitchCaret';
+import { TulistBulletMenu } from '@/components/tulist/TulistBulletMenu';
 
 const PAGE_HEIGHT_PX = 1080;
 
@@ -482,12 +483,7 @@ export default function TulistWorkspace() {
           <Divider />
 
           {/* --- (d) LISTS ------------------------------------------------- */}
-          <PillBtn
-            onClick={() => activeEditor?.chain().focus().toggleBulletList().run()}
-            active={Boolean(activeEditor?.isActive('bulletList'))}
-            icon={List}
-            title="Bullet List"
-          />
+          <TulistBulletMenu editor={activeEditor} />
           <PillBtn
             onClick={() => activeEditor?.chain().focus().toggleOrderedList().run()}
             active={Boolean(activeEditor?.isActive('orderedList'))}
@@ -685,7 +681,7 @@ export default function TulistWorkspace() {
                   open={isTableDialogOpen}
                   onClose={() => setIsTableDialogOpen(false)}
                 />
-                {/* <TulistFontControls editor={activeEditor} /> */}
+                {/* <TulistBulletMenu editor={activeEditor} /> */}
 
                 {/* --- Main Tiptap editor ----------------------------- */}
                 <MainDocumentEditor
