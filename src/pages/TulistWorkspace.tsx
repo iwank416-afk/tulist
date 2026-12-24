@@ -6,6 +6,7 @@ import { TulistActiveImageBar } from '@/components/tulist/TulistActiveImageBar';
 import { TulistActiveTableBar } from '../components/tulist/TulistActiveTableBar';
 import { TulistInsertTableDialog } from '../components/tulist/TulistInsertTableDialog';
 import { TulistFontControls } from '../components/tulist/TulistFontControls';
+import { openTulistDocument, saveTulistDocument } from '../services/tulistFileDialog';
 import {
   Undo2,
   Redo2,
@@ -16,8 +17,6 @@ import {
   Strikethrough,
   Code,
   Quote,
-  
-  ListOrdered,
   CheckSquare,
   Table as TableIcon,
   Link2,
@@ -35,30 +34,22 @@ import { FlexboxToolbar } from '../components/flexbox/FlexboxToolbar';
 import { TulistImagePickerButton } from '@/components/tulist/TulistImagePickerButton';
 import { TulistGlitchCaret } from '@/components/tulist/TulistGlitchCaret';
 import { TulistBulletMenu } from '@/components/tulist/TulistBulletMenu';
+import { TulistNumberingMenu } from '@/components/tulist/TulistNumberingMenu';
+
+import {
+  clearTempSession,
+  loadTempSession,
+  saveTempSession,
+} from '../services/tulistTempDb';
 
 const PAGE_HEIGHT_PX = 1080;
 
 // ============================================================================
 // KOMPONEN UTAMA: TulistWorkspace
-// ----------------------------------------------------------------------------
-// Titik masuk seluruh workspace. Struktur render:
-//   1. <TulistBackstageDrawer />        -> drawer "backstage" (File, Home, dll.)
-//   2. <main>                            -> scroll area + floating pill toolbar
-//        - TulistFloatingPillToolbar     -> toolbar format & insert (lihat banner)
-//        - Paper canvas (ref=paperRef)
-//            - TulistGlitchCaret
-//            - Page break lines
-//            - Mode toggle (document/flexbox) + FlexboxToolbar
-//            - Mode document : TulistActiveImageBar, TulistActiveTableBar,
-//                              TulistInsertTableDialog, MainDocumentEditor
-//            - Mode flexbox  : TulistBlockDndWrapper -> FlexcardEditorItem
-//            - Slash menu
-//   3. <TulistContextMenu />
-//   4. <footer>                          -> status bar / zoom / save status
 // ============================================================================
 export default function TulistWorkspace() {
   // --------------------------------------------------------------------------
-  // STATE UTAMA (tab, backstage, judul, save, zoom, menu, halaman, mode)
+  // STATE UTAMA
   // --------------------------------------------------------------------------
   const [activeTab, setActiveTab] = useState('Home');
   const [showBackstage, setShowBackstage] = useState(true);
@@ -74,13 +65,28 @@ export default function TulistWorkspace() {
   const paperRef = useRef<HTMLDivElement | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const [manualPages, setManualPages] = useState<number>(1);
+
+  // mainEditor dideklarasikan di atas agar aman dipakai ResizeObserver & callback lain
+  const [mainEditor, setMainEditor] = useState<Editor | null>(null);
 
   const markDirty = useCallback(() => {
     setIsSaved(false);
   }, []);
 
   // --------------------------------------------------------------------------
-  // HOOK FLEXBOX (state sections, align, snap, auto-add, tinggi konten)
+  // TEMP DB SESSION REFS
+  // --------------------------------------------------------------------------
+  const tempDbTimerRef = useRef<number | null>(null);
+  const hasHydratedTempDbRef = useRef(false);
+  const isHydratingTempDbRef = useRef(false);
+
+  //--- file & saving
+  const [currentFilePath, setCurrentFilePath] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+
+  // --------------------------------------------------------------------------
+  // HOOK FLEXBOX
   // --------------------------------------------------------------------------
   const {
     autoAddFlexcard,
@@ -111,71 +117,113 @@ export default function TulistWorkspace() {
   // --------------------------------------------------------------------------
   // PENGUKURAN TINGGI KERTAS (ResizeObserver + RAF)
   // --------------------------------------------------------------------------
+  const isMeasuringRef = useRef(false);
+  const lastMeasuredHeightRef = useRef<number>(PAGE_HEIGHT_PX);
+
   const measurePaperContentHeight = useCallback(() => {
+    if (isMeasuringRef.current) return;
     const paperEl = paperRef.current;
     if (!paperEl) return;
 
-    const children = Array.from(paperEl.children) as HTMLElement[];
-    let maxBottom = 0;
+    isMeasuringRef.current = true;
+    try {
+      const children = Array.from(paperEl.children) as HTMLElement[];
+      let maxBottom = 0;
 
-    for (const child of children) {
-      if (child.dataset.pageBreak === 'true') continue;
-      const bottom = child.offsetTop + child.offsetHeight;
-      if (bottom > maxBottom) {
-        maxBottom = bottom;
+      for (const child of children) {
+        if (child.dataset.pageBreak === 'true') continue;
+        const style = window.getComputedStyle(child);
+        if (style.position === 'absolute') continue;
+
+        const bottom = child.offsetTop + child.offsetHeight;
+        if (bottom > maxBottom) {
+          maxBottom = bottom;
+        }
       }
-    }
 
-    const measured = Math.max(PAGE_HEIGHT_PX, maxBottom + 56);
-    setContentHeight(measured);
-  }, [setContentHeight]);
+      const proseEl = paperEl.querySelector<HTMLElement>('.ProseMirror');
+      if (proseEl) {
+        const paperRect = paperEl.getBoundingClientRect();
+        const proseRect = proseEl.getBoundingClientRect();
+        const scale = zoom / 100 || 1;
+        const proseTop = (proseRect.top - paperRect.top) / scale;
+        const proseBottom = proseTop + proseEl.scrollHeight;
+        if (proseBottom > maxBottom) {
+          maxBottom = proseBottom;
+        }
+      }
+
+      // Fallback capture overflow tak terdeteksi
+      const paperScrollBottom = paperEl.scrollHeight;
+      if (paperScrollBottom > maxBottom) {
+        maxBottom = paperScrollBottom;
+      }
+
+      const measured = Math.max(PAGE_HEIGHT_PX, Math.ceil(maxBottom + 56));
+      if (Math.abs(measured - lastMeasuredHeightRef.current) > 8) {
+        lastMeasuredHeightRef.current = measured;
+        setContentHeight(measured);
+      }
+    } finally {
+      requestAnimationFrame(() => {
+        isMeasuringRef.current = false;
+      });
+    }
+  }, [setContentHeight, zoom]);
+
+  const measureRef = useRef(measurePaperContentHeight);
+  useEffect(() => {
+    measureRef.current = measurePaperContentHeight;
+  }, [measurePaperContentHeight]);
 
   useEffect(() => {
-    measurePaperContentHeight();
-
     const paperEl = paperRef.current;
-    if (!paperEl || typeof ResizeObserver === 'undefined') return;
+    if (!paperEl) return;
 
-    const observer = new ResizeObserver(() => {
-      measurePaperContentHeight();
-    });
-    observer.observe(paperEl);
+    const proseEl = paperEl.querySelector<HTMLElement>('.ProseMirror');
+    const target = proseEl ?? paperEl;
 
     const rafId = requestAnimationFrame(measurePaperContentHeight);
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    const observer = new ResizeObserver(() => {
+      if (isMeasuringRef.current) return;
+      measurePaperContentHeight();
+    });
+    observer.observe(target);
+
     return () => {
       cancelAnimationFrame(rafId);
       observer.disconnect();
     };
-  }, [
-    measurePaperContentHeight,
-    workspaceMode,
-    sections,
-    activeSectionId,
-    mainDocText.html,
-    mainDocText.plainText,
-    zoom,
-  ]);
+  }, [measurePaperContentHeight, workspaceMode, zoom, mainEditor]);
 
   // Dorong kartu ke awal halaman berikutnya hanya saat di mode flexbox
   useEffect(() => {
     if (workspaceMode !== 'flexbox') return;
     const timer = setTimeout(() => {
       alignCardsToPages();
-      measurePaperContentHeight();
     }, 60);
     return () => clearTimeout(timer);
-  }, [workspaceMode, sections, zoom, alignCardsToPages, measurePaperContentHeight]);
+  }, [workspaceMode, zoom, alignCardsToPages]);
 
   const measuredPages = Math.max(1, Math.ceil(contentHeight / PAGE_HEIGHT_PX));
-  const totalPages = Math.max(measuredPages, flexTotalPages);
+  const totalPages = Math.max(measuredPages, flexTotalPages, manualPages);
 
   useEffect(() => {
-    setCurrentPage((prev) => Math.min(prev, totalPages));
+    setCurrentPage((prev) => (prev > totalPages ? totalPages : prev));
   }, [totalPages]);
 
+  // Trigger re-measure saat konten berubah
   const handleMainDocChange = useCallback((html: string, plainText: string) => {
     setIsSaved(false);
     setMainDocText({ html, plainText });
+    requestAnimationFrame(() => {
+      measureRef.current();
+    });
   }, []);
 
   // --------------------------------------------------------------------------
@@ -194,24 +242,64 @@ export default function TulistWorkspace() {
   }, [zoom, totalPages]);
 
   // --------------------------------------------------------------------------
-  // EDITOR REGISTRY (mainEditor + sections editor)
+  // EDITOR REGISTRY
   // --------------------------------------------------------------------------
-  const [mainEditor, setMainEditor] = useState<Editor | null>(null);
   const [, setEditorSyncTick] = useState(0);
-
   const handleEditorReady = useCallback((id: string, editorInstance: Editor | null) => {
+    const prev = editorsMapRef.current[id];
+    if (prev === editorInstance) return;
+
     editorsMapRef.current[id] = editorInstance;
     if (id === 'main-doc') {
       setMainEditor(editorInstance);
     }
-    setEditorSyncTick((prev) => prev + 1);
+    setEditorSyncTick((t) => (t + 1) % 100000);
   }, []);
 
-  // activeEditor = sumber tunggal untuk semua aksi toolbar & context menu
+  const handleMainDocEditorReady = useCallback(
+    (inst: Editor | null) => {
+      handleEditorReady('main-doc', inst);
+    },
+    [handleEditorReady]
+  );
+
   const activeEditor: Editor | null =
     workspaceMode === 'document'
       ? mainEditor ?? editorsMapRef.current['main-doc'] ?? null
       : editorsMapRef.current[activeSectionId] ?? null;
+
+  // --------------------------------------------------------------------------
+  // SINKRONISASI currentPage DARI POSISI CARET
+  // --------------------------------------------------------------------------
+  useEffect(() => {
+    if (!mainEditor || workspaceMode !== 'document') return;
+
+    const syncPageFromCaret = () => {
+      const paperEl = paperRef.current;
+      if (!paperEl) return;
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+
+      const range = sel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      if (rect.height === 0 && rect.width === 0) return;
+
+      const paperRect = paperEl.getBoundingClientRect();
+      const scale = zoom / 100 || 1;
+      const caretY = (rect.top - paperRect.top) / scale;
+      const pageFromCaret = Math.max(
+        1,
+        Math.min(totalPages, Math.floor(Math.max(0, caretY) / PAGE_HEIGHT_PX) + 1)
+      );
+
+      setCurrentPage((prev) => (prev !== pageFromCaret ? pageFromCaret : prev));
+    };
+
+    mainEditor.on('selectionUpdate', syncPageFromCaret);
+    return () => {
+      mainEditor.off('selectionUpdate', syncPageFromCaret);
+    };
+  }, [mainEditor, workspaceMode, totalPages, zoom]);
 
   // --------------------------------------------------------------------------
   // HANDLER KONTEN & SECTION
@@ -225,6 +313,205 @@ export default function TulistWorkspace() {
     },
     [setSections]
   );
+
+  // --------------------------------------------------------------------------
+  // SAVE / OPEN / NEW DOCUMENT
+  // --------------------------------------------------------------------------
+  const handleSaveDocument = useCallback(
+    async (forceDialog = false) => {
+      const targetEditor = mainEditor ?? activeEditor;
+      if (!targetEditor || isSaving) return;
+
+      setIsSaving(true);
+      try {
+        const result = await saveTulistDocument(
+          docTitle,
+          targetEditor.getJSON(),
+          currentFilePath,
+          forceDialog
+        );
+
+        if (result.saved) {
+          setCurrentFilePath(result.filePath);
+          setDocTitle(result.title);
+          setIsSaved(true);
+        }
+      } catch (error) {
+        console.error('Gagal menyimpan dokumen .tulist:', error);
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [mainEditor, activeEditor, isSaving, docTitle, currentFilePath]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSaveDocument(e.shiftKey);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleSaveDocument]);
+
+  const handleOpenDocument = useCallback(async () => {
+    const targetEditor = mainEditor ?? activeEditor;
+    if (!targetEditor || isSaving) return;
+
+    try {
+      const result = await openTulistDocument(docTitle);
+      if (!result.opened || !result.doc) return;
+
+      targetEditor.commands.setContent(result.doc);
+      setCurrentFilePath(result.filePath);
+      setDocTitle(result.title);
+      setIsSaved(true);
+    } catch (error) {
+      console.error('Gagal membuka dokumen .tulist:', error);
+    }
+  }, [mainEditor, activeEditor, isSaving, docTitle]);
+
+  const handleNewDocument = useCallback(() => {
+    const targetEditor = mainEditor ?? activeEditor;
+    if (targetEditor) {
+      targetEditor.commands.clearContent(true);
+    }
+
+    clearTempSession();
+    hasHydratedTempDbRef.current = true;
+    isHydratingTempDbRef.current = false;
+
+    setCurrentFilePath(null);
+    setDocTitle('Dokumen Baru');
+    setIsSaved(false);
+    setCurrentPage(1);
+    setManualPages(1);
+    setMainDocText({ html: '<p></p>', plainText: '' });
+  }, [mainEditor, activeEditor]);
+
+  // --------------------------------------------------------------------------
+  // TEMP DB SESSION
+  // --------------------------------------------------------------------------
+  const writeTempDbNow = useCallback(() => {
+    if (!hasHydratedTempDbRef.current || isHydratingTempDbRef.current) return;
+
+    saveTempSession({
+      title: docTitle,
+      filePath: currentFilePath,
+      workspaceMode,
+      manualPages,
+      doc: mainEditor ? mainEditor.getJSON() : null,
+      sections,
+    });
+  }, [docTitle, currentFilePath, workspaceMode, manualPages, sections, mainEditor]);
+
+  // 1. Hydrate sekali saat startup / mainEditor siap
+  useEffect(() => {
+    if (!mainEditor || hasHydratedTempDbRef.current) return;
+
+    hasHydratedTempDbRef.current = true;
+    isHydratingTempDbRef.current = true;
+
+    const session = loadTempSession();
+    if (session) {
+      setDocTitle(session.title);
+      setCurrentFilePath(session.filePath);
+      setWorkspaceMode(session.workspaceMode);
+      setManualPages(Math.max(1, session.manualPages));
+
+      if (Array.isArray(session.sections) && session.sections.length > 0) {
+        setSections(session.sections as typeof sections);
+      }
+
+      if (session.doc) {
+        mainEditor.commands.setContent(session.doc, { emitUpdate: false });
+        setMainDocText({
+          html: mainEditor.getHTML(),
+          plainText: mainEditor.getText(),
+        });
+        setIsSaved(true);
+      }
+    }
+
+    requestAnimationFrame(() => {
+      isHydratingTempDbRef.current = false;
+    });
+  }, [mainEditor, setSections]);
+
+  // 2. Auto-save ke Temp DB (debounce 400ms, skip saat hidrasi)
+  useEffect(() => {
+    if (!hasHydratedTempDbRef.current || isHydratingTempDbRef.current) return;
+
+    if (tempDbTimerRef.current) {
+      window.clearTimeout(tempDbTimerRef.current);
+    }
+
+    tempDbTimerRef.current = window.setTimeout(() => {
+      writeTempDbNow();
+    }, 400);
+
+    return () => {
+      if (tempDbTimerRef.current) {
+        window.clearTimeout(tempDbTimerRef.current);
+      }
+    };
+  }, [
+    docTitle,
+    currentFilePath,
+    workspaceMode,
+    manualPages,
+    mainDocText,
+    sections,
+    mainEditor,
+    writeTempDbNow,
+  ]);
+
+  // 3. Flush paksa saat reload / tutup tab / pindah aplikasi
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      writeTempDbNow();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        writeTempDbNow();
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [writeTempDbNow]);
+
+  // --------------------------------------------------------------------------
+  // HELPER: INSERT PAGE BREAK AMAN
+  // --------------------------------------------------------------------------
+  const insertPageBreakSafe = useCallback((editor: Editor) => {
+    const chainWithBreak = editor.chain().focus('end') as unknown as {
+      insertPageBreak?: () => { run: () => boolean };
+    };
+
+    if (typeof chainWithBreak.insertPageBreak === 'function') {
+      chainWithBreak.insertPageBreak().run();
+      return;
+    }
+
+    editor
+      .chain()
+      .focus('end')
+      .insertContent([
+        { type: 'pageBreak' },
+        { type: 'paragraph' },
+      ])
+      .run();
+  }, []);
 
   // --------------------------------------------------------------------------
   // CONTEXT MENU & CANVAS CLICK
@@ -241,6 +528,28 @@ export default function TulistWorkspace() {
       if (!(e.target as HTMLElement).closest('[data-section-id], .ProseMirror')) {
         addNewFlexcard(true);
       }
+      return;
+    }
+
+    if (workspaceMode === 'document' && mainEditor) {
+      const clickedEl = e.target as HTMLElement;
+      if (
+        clickedEl.closest(
+          '.ProseMirror, button, input, [data-node-type="page-break"], [data-page-break="true"]'
+        )
+      ) {
+        return;
+      }
+
+      const paperEl = paperRef.current;
+      if (!paperEl) return;
+
+      const paperRect = paperEl.getBoundingClientRect();
+      const scale = zoom / 100 || 1;
+      const clickY = (e.clientY - paperRect.top) / scale;
+      const clickedPage = Math.max(1, Math.floor(clickY / PAGE_HEIGHT_PX) + 1);
+
+      jumpToPageAndPadEditor(clickedPage, false);
     }
   };
 
@@ -281,7 +590,7 @@ export default function TulistWorkspace() {
   };
 
   // --------------------------------------------------------------------------
-  // AKSI TIPTAP DARI CONTEXT MENU (link, copy, cut, paste, delete section)
+  // AKSI TIPTAP DARI CONTEXT MENU
   // --------------------------------------------------------------------------
   const handleSetLink = () => {
     if (!activeEditor) return;
@@ -331,7 +640,7 @@ export default function TulistWorkspace() {
   };
 
   // --------------------------------------------------------------------------
-  // SLASH MENU (block insert cepat)
+  // SLASH MENU
   // --------------------------------------------------------------------------
   const insertSlashBlock = (type: 'heading' | 'list' | 'code') => {
     if (!activeEditor) return;
@@ -349,7 +658,7 @@ export default function TulistWorkspace() {
   };
 
   // --------------------------------------------------------------------------
-  // STATISTIK TEKS (kata / karakter)
+  // STATISTIK TEKS
   // --------------------------------------------------------------------------
   const activePlainText =
     workspaceMode === 'flexbox'
@@ -367,18 +676,60 @@ export default function TulistWorkspace() {
 
   const scaledPaperHeightPx = Math.round(totalPages * PAGE_HEIGHT_PX * (zoom / 100));
 
+  // --------------------------------------------------------------------------
+  // JUMP TO PAGE (Word-Like: 1 pageBreak nyata + <p>, bukan spam 45 paragraf)
+  // --------------------------------------------------------------------------
+  const jumpToPageAndPadEditor = useCallback(
+    (targetPage: number, insertExplicitBreak = false) => {
+      const targetEditor = mainEditor ?? activeEditor;
+      if (!targetEditor || workspaceMode !== 'document') return;
+
+      const clampedPage = Math.max(1, targetPage);
+      setManualPages((prev) => Math.max(prev, clampedPage));
+      setContentHeight((prev) => Math.max(prev, clampedPage * PAGE_HEIGHT_PX));
+      setCurrentPage(clampedPage);
+
+      if (insertExplicitBreak) {
+        insertPageBreakSafe(targetEditor);
+      } else {
+        const proseEl = paperRef.current?.querySelector<HTMLElement>('.ProseMirror');
+        const currentHeight = proseEl?.scrollHeight ?? 0;
+        const targetMinY = (clampedPage - 1) * PAGE_HEIGHT_PX + 24;
+
+        if (clampedPage > 1 && currentHeight < targetMinY - PAGE_HEIGHT_PX * 0.4) {
+          // Halaman target masih kosong total → sisipkan pageBreak nyata + 1 paragraf
+          insertPageBreakSafe(targetEditor);
+        } else {
+          // Fokus ke akhir dokumen agar caret masuk ke paragraf terakhir yang ada
+          targetEditor.chain().focus('end').run();
+        }
+      }
+
+      setIsEditorFocused(true);
+
+      requestAnimationFrame(() => {
+        const mainEl = mainScrollRef.current;
+        if (!mainEl) return;
+        const scale = zoom / 100 || 1;
+        mainEl.scrollTo({
+          top: (clampedPage - 1) * PAGE_HEIGHT_PX * scale,
+          behavior: 'smooth',
+        });
+      });
+    },
+    [mainEditor, activeEditor, workspaceMode, zoom, setContentHeight, insertPageBreakSafe]
+  );
+
   // ==========================================================================
   // RENDER
   // ==========================================================================
+  const isMultiSheet = totalPages > 1;
+
   return (
     <div
       onClick={closeContextMenu}
       className="tulist-app flex flex-col h-screen bg-gradient-to-br from-[#dce4ee] via-[#e4ebf3] to-[#d5dfec] text-slate-800 overflow-hidden select-none font-sans"
     >
-      {/* ====================================================================
-          [SECTION 1] BACKSTAGE DRAWER
-          File / Home / dsb. Drawer ini bisa ditutup dengan prop showBackstage.
-      ==================================================================== */}
       <TulistBackstageDrawer
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -387,7 +738,10 @@ export default function TulistWorkspace() {
         docTitle={docTitle}
         setDocTitle={setDocTitle}
         isSaved={isSaved}
-        onSave={() => setIsSaved(true)}
+        onSave={() => void handleSaveDocument(false)}
+        onSaveAs={() => void handleSaveDocument(true)}
+        onOpenFile={() => void handleOpenDocument()}
+        onNewDocument={handleNewDocument}
       />
 
       <main
@@ -395,22 +749,8 @@ export default function TulistWorkspace() {
         onScroll={handleMainScroll}
         onClick={handleOutsideCanvasClick}
         onContextMenu={handleContextMenu}
-        className="tulist-main flex-1 overflow-y-auto py-5 px-4 flex flex-col items-center"
+        className="tulist-main flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-5 px-4 flex flex-col items-center"
       >
-        {/* ==================================================================
-            [SECTION 2] FLOATING PILL TOOLBAR
-            ------------------------------------------------------------------
-            Ini toolbar utama formatting & insert. Group dipisah dengan
-            <Divider />:
-              a) Undo / Redo
-              b) Block/Heading
-              c) Text marks: Bold, Italic, Underline, Strike, Code, Blockquote
-              d) Lists: Bullet, Ordered, Task
-              e) INSERT GROUP: Table default, Table custom, Link, Image
-            ------------------------------------------------------------------
-            👉 Saat menambah fitur Tiptap baru, biasanya di sinilah tempatnya
-               (tambahkan PillBtn + handler activeEditor.chain()...).
-        ================================================================== */}
         <div
           onClick={(e) => {
             e.stopPropagation();
@@ -418,19 +758,16 @@ export default function TulistWorkspace() {
           }}
           className="tulist-floating-pill sticky top-0 z-20 mb-5 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 backdrop-blur-xl border border-white shadow-[0_8px_28px_rgba(15,23,42,0.08)]"
         >
-          {/* --- (a) Undo / Redo ------------------------------------------- */}
           <PillBtn onClick={() => activeEditor?.chain().focus().undo().run()} icon={Undo2} title="Undo" />
           <PillBtn onClick={() => activeEditor?.chain().focus().redo().run()} icon={Redo2} title="Redo" />
 
           <Divider />
           <span className="h-4 w-px bg-slate-200 mx-0.5" />
 
-          {/* Menu Font & Ukuran Font masuk di sini (setelah Redo, sebelum Block /Heading) */}
           <TulistFontControls editor={activeEditor} />
 
           <span className="h-4 w-px bg-slate-200 mx-0.5" />
 
-          {/* --- (b) Block / Heading --------------------------------------- */}
           <button
             type="button"
             onClick={() => activeEditor?.chain().focus().toggleHeading({ level: 2 }).run()}
@@ -442,7 +779,6 @@ export default function TulistWorkspace() {
 
           <Divider />
 
-          {/* --- (c) TEXT MARKS ------------------------------------------- */}
           <PillBtn
             onClick={() => activeEditor?.chain().focus().toggleBold().run()}
             active={Boolean(activeEditor?.isActive('bold'))}
@@ -482,14 +818,8 @@ export default function TulistWorkspace() {
 
           <Divider />
 
-          {/* --- (d) LISTS ------------------------------------------------- */}
           <TulistBulletMenu editor={activeEditor} />
-          <PillBtn
-            onClick={() => activeEditor?.chain().focus().toggleOrderedList().run()}
-            active={Boolean(activeEditor?.isActive('orderedList'))}
-            icon={ListOrdered}
-            title="Ordered List"
-          />
+          <TulistNumberingMenu editor={activeEditor} />
           <PillBtn
             onClick={() => activeEditor?.chain().focus().toggleTaskList().run()}
             active={Boolean(activeEditor?.isActive('taskList'))}
@@ -499,13 +829,6 @@ export default function TulistWorkspace() {
 
           <Divider />
 
-          {/* ==============================================================
-              [SECTION 2e] INSERT GROUP
-              --------------------------------------------------------------
-              Tombol-tombol yang menyisipkan konten baru. Tambahkan di sini
-              jika Anda membuat fitur insert baru (mis. image, table, dsb).
-          ============================================================== */}
-          {/* Tombol default 3x3 */}
           <button
             type="button"
             title="Sisipkan Tabel (3×3)"
@@ -522,7 +845,6 @@ export default function TulistWorkspace() {
             <TableIcon className="w-4 h-4" />
           </button>
 
-          {/* Tombol buka dialog jumlah row & column spesifik */}
           <button
             type="button"
             title="Sisipkan Tabel Kustom (Jumlah Baris & Kolom)"
@@ -543,17 +865,29 @@ export default function TulistWorkspace() {
           </div>
         </div>
 
-        {/* Wrapper tinggi terukur agar scrollbar main sesuai hasil zoom */}
         <div
           style={{ height: `${scaledPaperHeightPx}px` }}
-          className="w-full flex justify-center shrink-0"
+          className="relative w-full flex justify-center shrink-0"
         >
-          {/* ============================================================
-              [SECTION 3] PAPER CANVAS
-              ------------------------------------------------------------
-              Kanvas A4 tempat editor & flexbox dirender. Semua konten
-              di-scale dengan CSS transform (transformOrigin top center).
-          ============================================================ */}
+          <div
+            data-page-break="true"
+            aria-hidden="true"
+            style={{
+              transform: `scale(${zoom / 100})`,
+              transformOrigin: 'top center',
+              width: '820px',
+            }}
+            className="pointer-events-none absolute flex flex-col gap-7 z-0"
+          >
+            {Array.from({ length: totalPages }, (_, idx) => (
+              <div
+                key={idx + 1}
+                style={{ height: `${PAGE_HEIGHT_PX - 28}px` }}
+                className="w-full rounded-2xl bg-white shadow-[0_14px_34px_rgba(15,23,42,0.10)] border border-white/90"
+              />
+            ))}
+          </div>
+
           <div
             ref={paperRef}
             onClick={handleEditorAreaClick}
@@ -562,9 +896,12 @@ export default function TulistWorkspace() {
               transformOrigin: 'top center',
               minHeight: `${totalPages * PAGE_HEIGHT_PX}px`,
             }}
-            className="tulist-paper relative w-[820px] bg-white rounded-2xl shadow-[0_12px_40px_rgba(15,23,42,0.08)] border border-white px-20 py-14 select-text transition-transform"
+            className={`tulist-paper relative w-[820px] rounded-2xl px-20 py-14 select-text transition-transform ${
+              isMultiSheet
+                ? 'tulist-paper--multi-sheet'
+                : 'bg-white shadow-[0_12px_40px_rgba(15,23,42,0.08)] border border-white'
+            }`}
           >
-            {/* --- Glitch caret overlay ------------------------------- */}
             <TulistGlitchCaret
               editor={activeEditor}
               paperRef={paperRef}
@@ -572,32 +909,29 @@ export default function TulistWorkspace() {
               isFocused={isEditorFocused}
             />
 
-            {/* --- Garis Pemisah Halaman Otomatis --------------------- */}
-            {pageBreakLines.map((pageNum) => (
-              <div
-                key={pageNum}
-                data-page-break="true"
-                aria-hidden="true"
-                style={{ top: `${(pageNum - 1) * PAGE_HEIGHT_PX}px` }}
-                className="pointer-events-none absolute left-2 right-2 z-20 flex items-center gap-2"
-              >
-                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-500">
-                  Hal {pageNum - 1}
-                </span>
-                <div className="flex-1 border-t-2 border-dashed border-sky-400/85" />
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-semibold text-sky-700 shadow-2xs">
-                  Awal Halaman {pageNum}
-                </span>
-                <div className="flex-1 border-t-2 border-dashed border-sky-400/85" />
-              </div>
-            ))}
+            {pageBreakLines.map((pageNum) => {
+              const isNearCurrentPage = currentPage === pageNum || currentPage === pageNum - 1;
 
-            {/* ==========================================================
-                [SECTION 4] MODE TOGGLE + PAGE INFO
-                ----------------------------------------------------------
-                Tombol switch document <-> flexbox, FlexboxToolbar (mode
-                flexbox), dan indikator halaman aktif.
-            ========================================================== */}
+              return (
+                <div
+                  key={pageNum}
+                  data-page-break="true"
+                  aria-hidden="true"
+                  style={{ top: `${(pageNum - 1) * PAGE_HEIGHT_PX}px` }}
+                  className={`tulist-page-break ${isNearCurrentPage ? 'tulist-page-break--active' : ''}`}
+                >
+                  <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-500">
+                    Akhir Hal {pageNum - 1}
+                  </span>
+                  <div className="tulist-page-break__line" />
+                  <span className="tulist-page-break__pill px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-semibold text-sky-700 shadow-2xs">
+                    Awal Halaman {pageNum}
+                  </span>
+                  <div className="tulist-page-break__line" />
+                </div>
+              );
+            })}
+
             <div
               onClick={(e) => e.stopPropagation()}
               className="flex items-center justify-between gap-2 mb-6 relative z-20"
@@ -605,9 +939,12 @@ export default function TulistWorkspace() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    setWorkspaceMode((m) => (m === 'document' ? 'flexbox' : 'document'))
-                  }
+                  onClick={() => {
+                    closeContextMenu();
+                    setSlashMenuOpen(false);
+                    setIsTableDialogOpen(false);
+                    setWorkspaceMode((m) => (m === 'document' ? 'flexbox' : 'document'));
+                  }}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border bg-white border-slate-200 text-slate-700 text-[11px] font-medium hover:bg-slate-50 transition"
                 >
                   {workspaceMode === 'document' ? 'Mode: Main Editor' : 'Mode: Flexbox'}
@@ -621,6 +958,14 @@ export default function TulistWorkspace() {
                     activeAlign={activeSection?.align ?? 'full'}
                   />
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => jumpToPageAndPadEditor(totalPages + 1, true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border bg-sky-50 border-sky-200 text-sky-700 text-[11px] font-medium hover:bg-sky-100 transition"
+                >
+                  + Halaman
+                </button>
               </div>
 
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500">
@@ -629,16 +974,6 @@ export default function TulistWorkspace() {
               </span>
             </div>
 
-            {/* ==========================================================
-                [SECTION 5] EDITOR AREA
-                ----------------------------------------------------------
-                Dua mode:
-                - flexbox  : TulistBlockDndWrapper + FlexcardEditorItem
-                - document : extension bars + MainDocumentEditor
-                ----------------------------------------------------------
-                👉 Fitur Tiptap baru yang butuh overlay UI (mis. image bar,
-                   table bar) ditempatkan di mode document di bawah.
-            ========================================================== */}
             {workspaceMode === 'flexbox' ? (
               <TulistBlockDndWrapper
                 sections={sections}
@@ -668,7 +1003,6 @@ export default function TulistWorkspace() {
               />
             ) : (
               <>
-                {/* --- Extension overlay bars (mode document) ---------- */}
                 <TulistActiveImageBar
                   editor={activeEditor}
                   paperRef={paperRef}
@@ -681,11 +1015,9 @@ export default function TulistWorkspace() {
                   open={isTableDialogOpen}
                   onClose={() => setIsTableDialogOpen(false)}
                 />
-                {/* <TulistBulletMenu editor={activeEditor} /> */}
 
-                {/* --- Main Tiptap editor ----------------------------- */}
                 <MainDocumentEditor
-                  onEditorReady={(inst) => handleEditorReady('main-doc', inst)}
+                  onEditorReady={handleMainDocEditorReady}
                   onContentChange={handleMainDocChange}
                   onSlashChange={setSlashMenuOpen}
                   onFocusEditor={() => {
@@ -697,7 +1029,6 @@ export default function TulistWorkspace() {
               </>
             )}
 
-            {/* --- Slash menu (block insert cepat) ------------------- */}
             {slashMenuOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
@@ -730,12 +1061,6 @@ export default function TulistWorkspace() {
         </div>
       </main>
 
-      {/* ====================================================================
-          [SECTION 6] CONTEXT MENU
-          ----------------------------------------------------------------
-          Klik kanan di kanvas memunculkan menu: Bold, Italic, Copy, Cut,
-          Paste, Delete Section. Handler memakai `activeEditor`.
-      ==================================================================== */}
       <TulistContextMenu
         menu={contextMenu}
         onClose={closeContextMenu}
@@ -747,12 +1072,6 @@ export default function TulistWorkspace() {
         onDeleteSection={handleDeleteActiveSection}
       />
 
-      {/* ====================================================================
-          [SECTION 7] FOOTER / STATUS BAR
-          ----------------------------------------------------------------
-          Info halaman, jumlah kata/karakter, bahasa, versi engine, zoom
-          slider, dan status simpan.
-      ==================================================================== */}
       <footer className="tulist-footer h-8 bg-white/75 backdrop-blur-xl border-t border-white/80 px-4 flex items-center justify-between text-[11px] text-slate-600 z-30">
         <div className="flex items-center gap-3">
           <span>
@@ -789,7 +1108,7 @@ export default function TulistWorkspace() {
             />
           </div>
           <span className="px-2 py-0.5 rounded bg-white/80 border border-slate-200/80 text-slate-600">
-            {isSaved ? 'Tersimpan' : 'Belum disimpan'}
+            {isSaving ? 'Menyimpan...' : isSaved ? 'Tersimpan' : 'Belum disimpan'}
           </span>
         </div>
       </footer>

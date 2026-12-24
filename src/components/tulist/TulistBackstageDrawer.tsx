@@ -9,7 +9,7 @@ import {
   Share2,
 } from 'lucide-react';
 
-interface TulistBackstageDrawerProps {
+export interface TulistBackstageDrawerProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   showBackstage: boolean;
@@ -17,13 +17,18 @@ interface TulistBackstageDrawerProps {
   docTitle: string;
   setDocTitle: (title: string) => void;
   isSaved: boolean;
+  isSaving?: boolean;
   onSave: () => void;
+  onSaveAs?: () => void;
+  onNewDocument?: () => void;
+  onOpenFile?: () => void;
 }
 
 const TABS = ['File', 'Home', 'Insert', 'Page Layout', 'Review', 'View'];
 
 const ACTION_CARDS = [
   {
+    key: 'new',
     label: 'Dokumen Baru',
     badge: 'New',
     badgeBg: 'bg-blue-500 text-white',
@@ -31,6 +36,7 @@ const ACTION_CARDS = [
     icon: FilePlus2,
   },
   {
+    key: 'open',
     label: 'Buka File',
     badge: 'Open',
     badgeBg: 'bg-slate-600 text-white',
@@ -38,6 +44,7 @@ const ACTION_CARDS = [
     icon: FolderOpen,
   },
   {
+    key: 'save',
     label: 'Simpan',
     badge: 'Save',
     badgeBg: 'bg-teal-600 text-white',
@@ -45,6 +52,7 @@ const ACTION_CARDS = [
     icon: Save,
   },
   {
+    key: 'print',
     label: 'Cetak / PDF',
     badge: 'Print',
     badgeBg: 'bg-indigo-600 text-white',
@@ -52,13 +60,14 @@ const ACTION_CARDS = [
     icon: Printer,
   },
   {
+    key: 'pdf-to-tulist',
     label: 'PDF → Tulist',
     badge: 'Soon',
     badgeBg: 'bg-amber-500 text-white',
     iconBg: 'bg-amber-50 text-amber-600',
     icon: FileUp,
   },
-];
+] as const;
 
 export function TulistBackstageDrawer({
   activeTab,
@@ -68,14 +77,31 @@ export function TulistBackstageDrawer({
   docTitle,
   setDocTitle,
   isSaved,
+  isSaving = false,
   onSave,
+  onSaveAs,
+  onNewDocument,
+  onOpenFile,
 }: TulistBackstageDrawerProps) {
+  const handleCardAction = (key: (typeof ACTION_CARDS)[number]['key']) => {
+    if (key === 'save') {
+      onSave();
+    } else if (key === 'new') {
+      onNewDocument?.();
+    } else if (key === 'open') {
+      onOpenFile?.();
+    } else if (key === 'print') {
+      window.print();
+    }
+    setShowBackstage(false);
+  };
+
   return (
     <header
       onMouseLeave={() => setShowBackstage(false)}
       className="tulist-header bg-white/65 backdrop-blur-xl border-b border-white/60 shadow-[0_4px_24px_rgba(15,23,42,0.04)] z-30"
     >
-      {/* Document Info, Draft Badge, Collaborators & Share */}
+      {/* Document Info, Save Actions, Draft Badge, Collaborators & Share */}
       <div className="flex items-center justify-between px-5 py-2.5">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-teal-600 to-cyan-500 text-white font-bold flex items-center justify-center shadow-sm">
@@ -84,17 +110,51 @@ export function TulistBackstageDrawer({
           <input
             value={docTitle}
             onChange={(e) => setDocTitle(e.target.value)}
+            aria-label="Judul Dokumen"
             className="text-base font-semibold text-slate-800 bg-transparent hover:bg-white/50 focus:bg-white focus:outline-none px-1.5 py-0.5 rounded transition"
           />
           <span className="text-xs text-slate-500">
-            • {isSaved ? 'Tersimpan' : 'Belum disimpan'}
+            - {isSaving ? 'Menyimpan...' : isSaved ? 'Tersimpan' : 'Belum disimpan'}
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-50/90 text-amber-700 border border-amber-200/80">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            Draft
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onSave}
+            title="Simpan (.tulist) — Ctrl+S"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{isSaving ? 'Menyimpan...' : 'Save'}</span>
+          </button>
+
+          {onSaveAs && (
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={onSaveAs}
+              title="Simpan Sebagai (.tulist) — Ctrl+Shift+S"
+              className="px-3 py-1.5 rounded-lg bg-white/80 hover:bg-white disabled:opacity-50 text-slate-700 text-xs font-semibold border border-slate-200/90 transition"
+            >
+              Save As
+            </button>
+          )}
+
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
+              isSaved
+                ? 'bg-emerald-50/90 text-emerald-700 border-emerald-200/80'
+                : 'bg-amber-50/90 text-amber-700 border-amber-200/80'
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                isSaved ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
+              }`}
+            />
+            {isSaved ? 'Saved' : 'Draft'}
           </span>
 
           <div className="flex -space-x-2">
@@ -152,8 +212,6 @@ export function TulistBackstageDrawer({
             : 'max-h-0 opacity-0 py-0 px-5 pointer-events-none'
         }`}
       >
-        
-
         <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase mb-2">
           Aksi Dokumen & Konversi
         </p>
@@ -162,11 +220,8 @@ export function TulistBackstageDrawer({
           {ACTION_CARDS.map((card) => (
             <button
               type="button"
-              key={card.label}
-              onClick={() => {
-                if (card.label === 'Simpan') onSave();
-                setShowBackstage(false);
-              }}
+              key={card.key}
+              onClick={() => handleCardAction(card.key)}
               className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/85 hover:bg-white border border-white shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all"
             >
               <div className="flex items-center gap-2.5">

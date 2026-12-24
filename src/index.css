@@ -3,17 +3,33 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Base & layout fallback */
+/* ==========================================================================
+   0. Hard-lock window scroll (fix double scrollbar di Tauri / WebView2)
+   ========================================================================== */
 html,
 body,
 #root {
   height: 100%;
+  max-height: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden !important;
+  overscroll-behavior: none;
   font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
 }
 
-/* Cegah ikon Lucide SVG membesar penuh saat utility belum aktif */
+body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #dce4ee;
+}
+
+/* ==========================================================================
+   1. Base & Layout Fallback
+   ========================================================================== */
 svg.lucide {
   width: 16px;
   height: 16px;
@@ -29,12 +45,19 @@ svg.lucide {
 .h-7 { height: 28px; }
 .h-8 { height: 32px; }
 
-/* Workspace & Frosted Glass Header */
+/* ==========================================================================
+   2. Workspace Shell, Header & Footer
+   ========================================================================== */
 .tulist-app {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;          /* dynamic viewport height — akurat di Tauri */
+  max-height: 100vh;
+  max-height: 100dvh;
+  width: 100%;
   overflow: hidden;
+  position: relative;
   background: linear-gradient(135deg, #dce4ee 0%, #e4ebf3 50%, #d5dfec 100%);
   color: #1e293b;
 }
@@ -61,7 +84,6 @@ svg.lucide {
   gap: 8px;
 }
 
-/* Kartu Aksi Dokumen & Konversi */
 .tulist-cards-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -75,7 +97,6 @@ svg.lucide {
   }
 }
 
-/* Floating Pill Toolbar */
 .tulist-floating-pill {
   position: sticky;
   top: 0;
@@ -94,25 +115,93 @@ svg.lucide {
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
 }
 
-/* Kanvas Kertas & Area Editor */
+.tulist-footer {
+  height: 32px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(255, 255, 255, 0.85);
+  z-index: 30;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   3. Paper Canvas & Writing Comfort
+   ========================================================================== */
 .tulist-main {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;               /* wajib agar flex child bisa scroll internal */
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   padding: 20px 16px 40px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  scrollbar-width: thin;                 /* Firefox */
+  scrollbar-color: rgba(51, 65, 85, 0.75) rgba(226, 232, 240, 0.55);
+}
+.tulist-main::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
 .tulist-main::-webkit-scrollbar {
-  width: 8px;
+   width: 16px;        /* lebih gede */
+  height: 16px;
+}
+
+.tulist-main::-webkit-scrollbar-track {
+  background: rgba(203, 213, 225, 0.65);
+  border-left: 2px solid rgba(148, 163, 184, 0.35);
 }
 
 .tulist-main::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.45);
+  background: linear-gradient(
+    180deg,
+    rgba(51, 65, 85, 0.9) 0%,
+    rgba(30, 41, 59, 0.92) 100%
+  );
+  border: 3px solid rgba(226, 232, 240, 0.9);
   border-radius: 9999px;
+  min-height: 64px;    /* biar kapsulnya tidak terlalu mungil */
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+}
+.tulist-main::-webkit-scrollbar-button:single-button {
+  display: block;
+  height: 16px;
+  background-color: rgba(226, 232, 240, 0.85);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 10px 10px;
 }
 
+.tulist-main::-webkit-scrollbar-button:single-button:vertical:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23334155'%3E%3Cpath d='M7 14l5-5 5 5z'/%3E%3C/svg%3E");
+}
+
+.tulist-main::-webkit-scrollbar-button:single-button:vertical:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23334155'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+}
+.tulist-main::-webkit-scrollbar-button:single-button:hover {
+  background-color: rgba(203, 213, 225, 0.95);
+}
+.tulist-main::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.98) 0%,
+    rgba(2, 6, 23, 1) 100%
+  );
+}
+
+.tulist-main::-webkit-scrollbar-corner {
+  background: transparent;
+}
 .tulist-paper {
   position: relative;
   width: 820px;
@@ -127,6 +216,147 @@ svg.lucide {
   -webkit-user-select: text;
 }
 
+/* ==========================================================================
+   Page Break Animation & Word-Like Gap Illusion
+   ========================================================================== */
+@keyframes tulistPageBreakEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scaleX(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+}
+
+@keyframes tulistDashFlow {
+  to {
+    background-position: 24px 0;
+  }
+}
+
+.tulist-page-break {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  animation: tulistPageBreakEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tulist-page-break__line {
+  flex: 1;
+  height: 2px;
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(14, 165, 233, 0.75) 0 7px,
+    transparent 7px 14px
+  );
+  background-size: 24px 2px;
+  animation: tulistDashFlow 2.4s linear infinite;
+}
+
+.tulist-page-break__pill {
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.tulist-page-break--active .tulist-page-break__pill {
+  transform: scale(1.03);
+  background-color: #e0f2fe;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.16);
+}
+
+/* Efek celah lembut ala lembar kertas terpisah di antara batas halaman */
+.tulist-page-break::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -18px;
+  height: 36px;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(15, 23, 42, 0.08) 0%,
+      rgba(220, 228, 238, 0.96) 22%,
+      rgba(213, 223, 236, 0.98) 50%,
+      rgba(220, 228, 238, 0.96) 78%,
+      rgba(15, 23, 42, 0.08) 100%
+    );
+  box-shadow:
+    inset 0 6px 10px -6px rgba(15, 23, 42, 0.16),
+    inset 0 -6px 10px -6px rgba(15, 23, 42, 0.16);
+  z-index: -1;
+}
+
+@media print {
+  .tulist-page-break,
+  .tulist-page-break::before {
+    display: none !important;
+  }
+}
+
+.tulist-paper--multi-sheet {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+@keyframes tulistBreakReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scaleX(0.95);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+    filter: blur(0);
+  }
+}
+
+.tulist-page-break {
+  animation: tulistBreakReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tulist-page-break,
+  .tulist-page-break__line {
+    animation: none !important;
+  }
+}
+
+/* Safe print guide (aktif saat .show-print-guides dipasang di .tulist-paper) */
+.tulist-paper.show-print-guides::after {
+  content: "";
+  position: absolute;
+  inset: 56px 80px;
+  border: 1px dashed rgba(100, 116, 139, 0.25);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Grid tipis opsional agar tidak menyaingi teks/tabel */
+.tulist-paper.show-write-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.tulist-paper [data-page-break="true"] {
+  clear: both;
+}
+
+/* ==========================================================================
+   4. ProseMirror / Tiptap Content Styles
+   ========================================================================== */
 .tulist-paper .ProseMirror {
   padding: 10px 14px 10px 16px;
   caret-color: #fe2c55;
@@ -142,7 +372,7 @@ svg.lucide {
 .tulist-paper .ProseMirror span {
   word-spacing: normal;
   letter-spacing: normal;
-   color: #0f172a;
+  color: #0f172a;
 }
 
 .tulist-paper .ProseMirror > p,
@@ -157,7 +387,6 @@ svg.lucide {
   padding-right: 4px;
 }
 
-/* Seleksi & Fokus Editor */
 .tulist-paper .ProseMirror ::selection,
 .tulist-paper .ProseMirror *::selection {
   background: rgba(0, 242, 254, 0.26);
@@ -175,7 +404,6 @@ svg.lucide {
     inset 6px 0 0 rgba(254, 44, 85, 0.45);
 }
 
-/* Placeholder */
 .ProseMirror p.is-empty:first-child::before,
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -190,10 +418,23 @@ svg.lucide {
   left: 20px;
 }
 
-/* Heading Hover Indicator */
-.ProseMirror h2 {
+/* Headings, Blockquote & Code Block */
+.tulist-paper .ProseMirror h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+  font-weight: 700;
+  margin: 1rem 0 0.5rem 0;
+  color: #0f172a;
+}
+
+.tulist-paper .ProseMirror h2 {
   position: relative;
   caret-color: #0284c7;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  font-weight: 600;
+  margin: 0.9rem 0 0.45rem 0;
+  color: #0f172a;
 }
 
 .ProseMirror h2:hover::after {
@@ -206,132 +447,6 @@ svg.lucide {
   border: 1px solid #e2e8f0;
   padding: 2px 8px;
   border-radius: 6px;
-}
-
-/* Task List */
-ul[data-type="taskList"] {
-  list-style: none;
-  padding-left: 0.25rem;
-}
-
-ul[data-type="taskList"] li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
-}
-
-ul[data-type="taskList"] li > label input[type="checkbox"] {
-  margin-top: 0.25rem;
-  cursor: pointer;
-}
-
-/* Glitch Caret Animation */
-@keyframes tulistGlitchBlink {
-  0%, 48% {
-    opacity: 1;
-    box-shadow:
-      -1px 0 0 #00f2fe,
-      1px 0 0 #fe2c55;
-  }
-  50% {
-    opacity: 0.95;
-    box-shadow:
-      -1.5px 0 0 #00f2fe,
-      1.5px 0 0 #fe2c55;
-  }
-  52%, 95% {
-    opacity: 1;
-    box-shadow:
-      -1px 0 0 #00f2fe,
-      1px 0 0 #fe2c55;
-  }
-  97%, 100% {
-    opacity: 0.1;
-    box-shadow: none;
-  }
-}
-
-.tulist-glitch-caret-core {
-  animation: tulistGlitchBlink 1.05s steps(1, end) infinite;
-}
-
-/* Gambar & Page Break */
-.ProseMirror img,
-.tulist-paper .ProseMirror img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 10px;
-  vertical-align: middle;
-}
-
-.tulist-paper .ProseMirror img[data-layout-mode="above"],
-.tulist-paper .ProseMirror img[data-layout-mode="below"] {
-  display: block;
-  margin: 0.75rem 0;
-}
-
-.tulist-paper .ProseMirror img[data-layout-mode="inline"] {
-  display: inline-block;
-  margin: 0 0.25rem;
-}
-
-.tulist-paper [data-page-break="true"] {
-  clear: both;
-}
-
-/* Tabel */
-.tulist-paper .ProseMirror table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 0.75rem 0;
-  table-layout: fixed;
-}
-
-.tulist-paper .ProseMirror th,
-.tulist-paper .ProseMirror td {
-  border: 1px solid #94a3b8;
-  padding: 0.45rem 0.65rem;
-  min-width: 3rem;
-  vertical-align: top;
-  position: relative;
-}
-
-.tulist-paper .ProseMirror th {
-  background-color: #f1f5f9;
-  font-weight: 600;
-  text-align: left;
-}
-
-/* Status Bar Bawah */
-.tulist-footer {
-  height: 32px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  color: #475569;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(16px);
-  border-top: 1px solid rgba(255, 255, 255, 0.85);
-  z-index: 30;
-}
-/* Skala Heading & Blok di dalam kanvas tulist */
-.tulist-paper .ProseMirror h1 {
-  font-size: 1.75rem;
-  line-height: 1.25;
-  font-weight: 700;
-  margin: 1rem 0 0.5rem 0;
-  color: #0f172a;
-}
-
-.tulist-paper .ProseMirror h2 {
-  font-size: 1.35rem;
-  line-height: 1.3;
-  font-weight: 600;
-  margin: 0.9rem 0 0.45rem 0;
-  color: #0f172a;
 }
 
 .tulist-paper .ProseMirror h3 {
@@ -360,32 +475,305 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
   font-size: 0.875rem;
   overflow-x: auto;
 }
-/* src/index.css */
 
-/* Gaya Bullet List untuk artikel di tulist */
+/* ==========================================================================
+   5. Lists: Bullet, Ordered & Task List (Single Source of Truth)
+   ========================================================================== */
+.ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.25rem 0;
+}
+
 .tulist-paper .ProseMirror ul[data-type="bulletList"] {
   list-style-type: disc;
   padding-left: 1.5rem;
   margin: 0.5rem 0 0.75rem 0;
 }
 
-.tulist-paper .ProseMirror ul[data-type="bulletList"][data-bullet-style="disc"] {
+.tulist-paper .ProseMirror ul[data-bullet-style="disc"],
+.ProseMirror ul[data-bullet-style="disc"] {
   list-style-type: disc !important;
 }
 
-.tulist-paper .ProseMirror ul[data-type="bulletList"][data-bullet-style="circle"] {
+.tulist-paper .ProseMirror ul[data-bullet-style="circle"],
+.ProseMirror ul[data-bullet-style="circle"] {
   list-style-type: circle !important;
 }
 
-.tulist-paper .ProseMirror ul[data-type="bulletList"][data-bullet-style="square"] {
+.tulist-paper .ProseMirror ul[data-bullet-style="square"],
+.ProseMirror ul[data-bullet-style="square"] {
   list-style-type: square !important;
 }
 
-.tulist-paper .ProseMirror ul[data-type="bulletList"] li {
-  display: list-item !important; /* Paksa jadi list item */
+.tulist-paper .ProseMirror ul[data-type="bulletList"] > li {
+  display: list-item !important;
   margin: 0.2rem 0;
 }
 
-.tulist-paper .ProseMirror ul[data-type="bulletList"] li > p {
+.tulist-paper .ProseMirror ul[data-type="bulletList"] > li > p {
   margin: 0;
+}
+
+.tulist-paper .ProseMirror ul[data-type="bulletList"] > li::marker,
+.ProseMirror ul > li::marker {
+  color: var(--tulist-bullet-color, currentColor);
+}
+
+/* Ordered List */
+.tulist-paper .ProseMirror ol {
+  padding-left: 2rem;
+  margin: 0.25rem 0;
+}
+
+.tulist-paper .ProseMirror ol[data-number-format="decimal"] {
+  list-style-type: decimal;
+}
+
+.tulist-paper .ProseMirror ol[data-number-format="lower-alpha"] {
+  list-style-type: lower-alpha;
+}
+
+.tulist-paper .ProseMirror ol[data-number-format="upper-alpha"] {
+  list-style-type: upper-alpha;
+}
+
+.tulist-paper .ProseMirror ol[data-number-format="lower-paren"],
+.tulist-paper .ProseMirror ol[data-number-format="upper-paren"] {
+  list-style: none;
+  counter-reset: tulist-alpha calc(var(--tulist-start, 1) - 1);
+}
+
+.tulist-paper .ProseMirror ol[data-number-format="lower-paren"] > li,
+.tulist-paper .ProseMirror ol[data-number-format="upper-paren"] > li {
+  counter-increment: tulist-alpha;
+  position: relative;
+}
+
+.tulist-paper .ProseMirror ol[data-number-format="lower-paren"] > li::before {
+  content: counter(tulist-alpha, lower-alpha) ") ";
+  position: absolute;
+  left: -2rem;
+  color: inherit;
+}
+
+.tulist-paper .ProseMirror ol[data-number-format="upper-paren"] > li::before {
+  content: counter(tulist-alpha, upper-alpha) ") ";
+  position: absolute;
+  left: -2rem;
+  color: inherit;
+}
+
+/* Task List & Realtime Strikethrough */
+.tulist-paper .ProseMirror ul[data-type="taskList"] {
+  list-style: none !important;
+  padding-left: 0.25rem;
+  margin: 0.35rem 0 0.75rem 0;
+}
+
+.tulist-paper .ProseMirror ul[data-type="taskList"] li[data-type="taskItem"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.tulist-paper .ProseMirror ul[data-type="taskList"] li[data-type="taskItem"] > label {
+  flex: 0 0 auto;
+  margin-top: 0.2rem;
+  user-select: none;
+  cursor: pointer;
+}
+
+.tulist-paper .ProseMirror ul[data-type="taskList"] li[data-type="taskItem"] > label input[type="checkbox"] {
+  margin-top: 0.1rem;
+  cursor: pointer;
+}
+
+.tulist-paper .ProseMirror ul[data-type="taskList"] li[data-type="taskItem"] > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tulist-paper .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div,
+.tulist-paper .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div > p,
+.tulist-paper .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div > span {
+  text-decoration: line-through !important;
+  text-decoration-line: line-through !important;
+  color: #64748b !important;
+  opacity: 0.72;
+}
+
+.tulist-paper .ProseMirror ul[data-type="taskList"] li:not([data-checked="true"]) > div,
+.tulist-paper .ProseMirror ul[data-type="taskList"] li:not([data-checked="true"]) > div > p,
+.tulist-paper .ProseMirror ul[data-type="taskList"] li:not([data-checked="true"]) > div > span {
+  text-decoration: none !important;
+  text-decoration-line: none !important;
+  opacity: 1;
+}
+
+/* ==========================================================================
+   6. Images, Tables & Glitch Caret
+   ========================================================================== */
+@keyframes tulistGlitchBlink {
+  0%, 48% {
+    opacity: 1;
+    box-shadow: -1px 0 0 #00f2fe, 1px 0 0 #fe2c55;
+  }
+  50% {
+    opacity: 0.95;
+    box-shadow: -1.5px 0 0 #00f2fe, 1.5px 0 0 #fe2c55;
+  }
+  52%, 95% {
+    opacity: 1;
+    box-shadow: -1px 0 0 #00f2fe, 1px 0 0 #fe2c55;
+  }
+  97%, 100% {
+    opacity: 0.1;
+    box-shadow: none;
+  }
+}
+
+.tulist-glitch-caret-core {
+  animation: tulistGlitchBlink 1.05s steps(1, end) infinite;
+}
+
+.ProseMirror img,
+.tulist-paper .ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  vertical-align: middle;
+}
+
+.tulist-paper .ProseMirror img[data-layout-mode="above"],
+.tulist-paper .ProseMirror img[data-layout-mode="below"] {
+  display: block;
+  margin: 0.75rem 0;
+}
+
+.tulist-paper .ProseMirror img[data-layout-mode="inline"] {
+  display: inline-block;
+  margin: 0 0.25rem;
+}
+
+.tulist-paper .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  table-layout: fixed;
+}
+
+.tulist-paper .ProseMirror th,
+.tulist-paper .ProseMirror td {
+  border: 1px solid #94a3b8;
+  padding: 0.45rem 0.65rem;
+  min-width: 3rem;
+  vertical-align: top;
+  position: relative;
+}
+
+.tulist-paper .ProseMirror th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* ==========================================================================
+   7. Print Layout (@page & @media print)
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 16mm;
+  }
+
+  html,
+  body,
+  #root,
+  .tulist-app,
+  .tulist-main {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    inset: auto !important;
+    width: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .tulist-header,
+  .tulist-floating-pill,
+  .tulist-footer,
+  [data-page-break="true"] {
+    display: none !important;
+  }
+
+  .tulist-paper {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    background-image: none !important;
+  }
+
+  .tulist-paper.show-print-guides::after {
+    display: none !important;
+  }
+}
+
+/* Native Tiptap PageBreak node */
+.tulist-paper .ProseMirror div[data-node-type="page-break"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 24px -12px;
+  padding: 6px 12px;
+  border-top: 2px dashed rgba(14, 165, 233, 0.75);
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.45);
+  background: linear-gradient(
+    to bottom,
+    rgba(241, 245, 249, 0.85),
+    rgba(255, 255, 255, 0.95)
+  );
+  user-select: none;
+  cursor: default;
+}
+
+.tulist-doc-page-break__label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  padding: 2px 10px;
+  border-radius: 9999px;
+}
+
+@media print {
+  .tulist-paper .ProseMirror div[data-node-type="page-break"] {
+    display: block !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .tulist-doc-page-break__label {
+    display: none !important;
+  }
+}
+.tulist-paper .ProseMirror:focus {
+  outline: none !important;
 }

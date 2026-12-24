@@ -1,7 +1,8 @@
 // src/editor/MainDocumentEditor.tsx
-import React, { useEffect,useCallback, } from 'react';
+import React, { useEffect,useCallback, useRef } from 'react';
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import { buildMainEditorExtensions } from './mainEditorExtensions';
+import { TulistPageBreak } from './extensions/TulistPageBreak';
 
 interface MainDocumentEditorProps {
   initialContent?: string;
@@ -17,6 +18,7 @@ export function MainDocumentEditor({
   onContentChange,
   onSlashChange,
   onFocusEditor,
+  
 }: MainDocumentEditorProps) {
   const editor = useEditor({
     extensions: buildMainEditorExtensions('Mulai menulis dokumen di Main Editor...'),
@@ -38,8 +40,19 @@ export function MainDocumentEditor({
     return () => {
       onEditorReady(null);
     };
-  }, [editor, onEditorReady]);
+  }, [editor, onEditorReady,TulistPageBreak,]);
+//--
+const onEditorReadyRef = useRef(onEditorReady);
+onEditorReadyRef.current = onEditorReady;
 
+useEffect(() => {
+  if (!editor) return;
+  onEditorReadyRef.current(editor);
+  return () => {
+    onEditorReadyRef.current(null);
+  };
+}, [editor]);
+//--
 const syncImageStyles = useCallback((currentEditor: Editor) => {
   const dom = currentEditor.view.dom;
   const imgs = dom.querySelectorAll<HTMLImageElement>('img');
