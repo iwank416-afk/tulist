@@ -35,6 +35,8 @@ import { TulistImagePickerButton } from '@/components/tulist/TulistImagePickerBu
 import { TulistGlitchCaret } from '@/components/tulist/TulistGlitchCaret';
 import { TulistBulletMenu } from '@/components/tulist/TulistBulletMenu';
 import { TulistNumberingMenu } from '@/components/tulist/TulistNumberingMenu';
+import { useActiveListKind } from '../hooks/useActiveListKind'; 
+
 
 import {
   clearTempSession,
@@ -267,7 +269,7 @@ export default function TulistWorkspace() {
     workspaceMode === 'document'
       ? mainEditor ?? editorsMapRef.current['main-doc'] ?? null
       : editorsMapRef.current[activeSectionId] ?? null;
-
+const activeListKind = useActiveListKind(activeEditor);
   // --------------------------------------------------------------------------
   // SINKRONISASI currentPage DARI POSISI CARET
   // --------------------------------------------------------------------------
@@ -407,7 +409,17 @@ export default function TulistWorkspace() {
       sections,
     });
   }, [docTitle, currentFilePath, workspaceMode, manualPages, sections, mainEditor]);
-
+// Di TulistWorkspace.tsx (hanya saat DEV)///////
+useEffect(() => {
+  if (!import.meta.env.DEV) return;
+  const w = window as unknown as {
+    __tulistEditor?: Editor | null;
+    __tulistEditorSource?: string;
+  };
+  w.__tulistEditor = activeEditor ?? null;
+  w.__tulistEditorSource = activeEditor ? 'workspace-activeEditor' : 'null';
+}, [activeEditor]);
+//////////////
   // 1. Hydrate sekali saat startup / mainEditor siap
   useEffect(() => {
     if (!mainEditor || hasHydratedTempDbRef.current) return;
@@ -822,7 +834,7 @@ export default function TulistWorkspace() {
           <TulistNumberingMenu editor={activeEditor} />
           <PillBtn
             onClick={() => activeEditor?.chain().focus().toggleTaskList().run()}
-            active={Boolean(activeEditor?.isActive('taskList'))}
+            active={activeListKind === 'task'}
             icon={CheckSquare}
             title="Task List"
           />
@@ -1009,11 +1021,15 @@ export default function TulistWorkspace() {
                   zoom={zoom}
                 />
 
-                <TulistActiveTableBar editor={activeEditor} />
                 <TulistInsertTableDialog
+                    editor={activeEditor}
+                    open={isTableDialogOpen}
+                    onClose={() => setIsTableDialogOpen(false)}
+                  />
+                <TulistActiveTableBar
                   editor={activeEditor}
-                  open={isTableDialogOpen}
-                  onClose={() => setIsTableDialogOpen(false)}
+                  paperRef={paperRef}
+                  zoom={zoom}
                 />
 
                 <MainDocumentEditor

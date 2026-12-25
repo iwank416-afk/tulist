@@ -4,7 +4,7 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   0. Hard-lock window scroll (fix double scrollbar di Tauri / WebView2)
+0. Hard-lock window scroll (fix double scrollbar di Tauri / WebView2)
    ========================================================================== */
 html,
 body,
@@ -28,7 +28,7 @@ body {
 }
 
 /* ==========================================================================
-   1. Base & Layout Fallback
+1. Base & Layout Fallback
    ========================================================================== */
 svg.lucide {
   width: 16px;
@@ -46,7 +46,7 @@ svg.lucide {
 .h-8 { height: 32px; }
 
 /* ==========================================================================
-   2. Workspace Shell, Header & Footer
+2. Workspace Shell, Header & Footer
    ========================================================================== */
 .tulist-app {
   display: flex;
@@ -131,8 +131,14 @@ svg.lucide {
 }
 
 /* ==========================================================================
-   3. Paper Canvas & Writing Comfort
+3. Paper Canvas, Scrollbar & Writing Comfort
    ========================================================================== */
+.tulist-main,
+.tulist-paper .ProseMirror {
+  scrollbar-width: auto;
+  scrollbar-color: #334155 #cbd5e1;
+}
+
 .tulist-main {
   flex: 1 1 auto;
   min-height: 0;               /* wajib agar flex child bisa scroll internal */
@@ -143,52 +149,35 @@ svg.lucide {
   display: flex;
   flex-direction: column;
   align-items: center;
-  scrollbar-width: thin;                 /* Firefox */
-  scrollbar-color: rgba(51, 65, 85, 0.75) rgba(226, 232, 240, 0.55);
 }
 
-
-.tulist-main::-webkit-scrollbar {
-   width: 16px;        /* lebih gede */
-  height: 16px;
+.tulist-main::-webkit-scrollbar,
+.tulist-paper .ProseMirror::-webkit-scrollbar {
+  width: 22px;
+  height: 22px;
 }
 
-.tulist-main::-webkit-scrollbar-track {
-  background: rgba(203, 213, 225, 0.65);
-  border-left: 2px solid rgba(148, 163, 184, 0.35);
+.tulist-main::-webkit-scrollbar-track,
+.tulist-paper .ProseMirror::-webkit-scrollbar-track {
+  background: rgba(203, 213, 225, 0.75);
+  border-left: 1px solid rgba(148, 163, 184, 0.45);
 }
 
-.tulist-main::-webkit-scrollbar-thumb {
+.tulist-main::-webkit-scrollbar-thumb,
+.tulist-paper .ProseMirror::-webkit-scrollbar-thumb {
   background: linear-gradient(
     180deg,
-    rgba(51, 65, 85, 0.9) 0%,
-    rgba(30, 41, 59, 0.92) 100%
+    rgba(51, 65, 85, 0.92) 0%,
+    rgba(30, 41, 59, 0.96) 100%
   );
-  border: 3px solid rgba(226, 232, 240, 0.9);
+  border: 3px solid rgba(226, 232, 240, 0.92);
   border-radius: 9999px;
-  min-height: 64px;    /* biar kapsulnya tidak terlalu mungil */
+  min-height: 96px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
 }
-.tulist-main::-webkit-scrollbar-button:single-button {
-  display: block;
-  height: 16px;
-  background-color: rgba(226, 232, 240, 0.85);
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 10px 10px;
-}
 
-.tulist-main::-webkit-scrollbar-button:single-button:vertical:decrement {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23334155'%3E%3Cpath d='M7 14l5-5 5 5z'/%3E%3C/svg%3E");
-}
-
-.tulist-main::-webkit-scrollbar-button:single-button:vertical:increment {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23334155'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
-}
-.tulist-main::-webkit-scrollbar-button:single-button:hover {
-  background-color: rgba(203, 213, 225, 0.95);
-}
-.tulist-main::-webkit-scrollbar-thumb:hover {
+.tulist-main::-webkit-scrollbar-thumb:hover,
+.tulist-paper .ProseMirror::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(
     180deg,
     rgba(15, 23, 42, 0.98) 0%,
@@ -196,9 +185,34 @@ svg.lucide {
   );
 }
 
+.tulist-main::-webkit-scrollbar-button:single-button {
+  display: block;
+  width: 20px;
+  height: 24px;
+  background-color: rgba(203, 213, 225, 0.95);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 14px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  border-radius: 6px;
+}
+
+.tulist-main::-webkit-scrollbar-button:single-button:vertical:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230f172a'%3E%3Cpath d='M7 14l5-5 5 5z'/%3E%3C/svg%3E");
+}
+
+.tulist-main::-webkit-scrollbar-button:single-button:vertical:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230f172a'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+}
+
+.tulist-main::-webkit-scrollbar-button:single-button:hover {
+  background-color: rgba(148, 163, 184, 0.65);
+}
+
 .tulist-main::-webkit-scrollbar-corner {
   background: transparent;
 }
+
 .tulist-paper {
   position: relative;
   width: 820px;
@@ -216,14 +230,16 @@ svg.lucide {
 /* ==========================================================================
    Page Break Animation & Word-Like Gap Illusion
    ========================================================================== */
-@keyframes tulistPageBreakEnter {
+@keyframes tulistBreakReveal {
   0% {
     opacity: 0;
-    transform: translateY(-6px) scaleX(0.97);
+    transform: translateY(-8px) scaleX(0.95);
+    filter: blur(2px);
   }
   100% {
     opacity: 1;
     transform: translateY(0) scaleX(1);
+    filter: blur(0);
   }
 }
 
@@ -243,7 +259,7 @@ svg.lucide {
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  animation: tulistPageBreakEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tulistBreakReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tulist-page-break__line {
@@ -291,34 +307,10 @@ svg.lucide {
   z-index: -1;
 }
 
-@media print {
-  .tulist-page-break,
-  .tulist-page-break::before {
-    display: none !important;
-  }
-}
-
 .tulist-paper--multi-sheet {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
-}
-
-@keyframes tulistBreakReveal {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px) scaleX(0.95);
-    filter: blur(2px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scaleX(1);
-    filter: blur(0);
-  }
-}
-
-.tulist-page-break {
-  animation: tulistBreakReveal 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -352,7 +344,7 @@ svg.lucide {
 }
 
 /* ==========================================================================
-   4. ProseMirror / Tiptap Content Styles
+4. ProseMirror / Tiptap Content Styles
    ========================================================================== */
 .tulist-paper .ProseMirror {
   padding: 10px 14px 10px 16px;
@@ -363,6 +355,10 @@ svg.lucide {
   z-index: 20;
   word-spacing: normal;
   letter-spacing: normal;
+}
+
+.tulist-paper .ProseMirror:focus {
+  outline: none !important;
 }
 
 .tulist-paper .ProseMirror p,
@@ -467,7 +463,7 @@ svg.lucide {
 }
 
 /* ==========================================================================
-   5. Lists: Bullet, Ordered & Task List (Single Source of Truth)
+5. Lists: Bullet, Ordered & Task List (Single Source of Truth)
    ========================================================================== */
 .ProseMirror ul {
   list-style-type: disc;
@@ -602,8 +598,24 @@ svg.lucide {
   opacity: 1;
 }
 
+/* Indikator item aktif di dalam bullet/ordered/task list */
+.tulist-paper .ProseMirror li:focus-within::marker {
+  color: #0284c7 !important;
+  font-weight: 700;
+}
+
+.tulist-paper .ProseMirror ol:focus-within > li::before {
+  color: #0284c7 !important;
+  font-weight: 700;
+}
+
+.tulist-paper .ProseMirror li:focus-within {
+  border-radius: 6px;
+  box-shadow: inset 2px 0 0 rgba(2, 132, 199, 0.65);
+}
+
 /* ==========================================================================
-   6. Images, Tables & Glitch Caret
+6. Images, Tables & Glitch Caret
    ========================================================================== */
 @keyframes tulistGlitchBlink {
   0%, 48% {
@@ -655,7 +667,6 @@ svg.lucide {
   table-layout: auto;
   border: 1px solid #94a3b8;
   background: #ffffff;
-  
 }
 
 .tulist-paper .ProseMirror th,
@@ -666,6 +677,36 @@ svg.lucide {
   vertical-align: top;
   word-break: break-word;
   overflow-wrap: anywhere;
+  position: relative;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.tulist-paper .ProseMirror td p,
+.tulist-paper .ProseMirror th p {
+  min-height: 1.5em;
+  margin: 0;
+}
+
+.tulist-paper .ProseMirror td:hover,
+.tulist-paper .ProseMirror th:hover {
+  background-color: rgba(248, 250, 252, 0.9);
+}
+
+.tulist-paper .ProseMirror td:focus-within,
+.tulist-paper .ProseMirror th:focus-within,
+.tulist-paper .ProseMirror .selectedCell,
+.tulist-paper .ProseMirror [data-tulist-active-cell="true"] {
+  background-color: #f0f9ff !important;
+  box-shadow:
+    inset 3px 0 0 #0284c7,
+    inset 0 0 0 1.5px rgba(2, 132, 199, 0.5);
+  outline: none;
+}
+
+/* Pastikan caret native tetap terlihat saat sel tabel fokus */
+.tulist-paper .ProseMirror td :is(p, span, div),
+.tulist-paper .ProseMirror th :is(p, span, div) {
+  caret-color: #0284c7;
 }
 
 .tulist-paper .ProseMirror th {
@@ -675,7 +716,39 @@ svg.lucide {
 }
 
 /* ==========================================================================
-   7. Print Layout (@page & @media print)
+7. Toolbar Active States
+   ========================================================================== */
+.tulist-floating-pill button[data-active="true"],
+.tulist-floating-pill button[aria-pressed="true"],
+.tulist-floating-pill [data-list-active="true"] {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+}
+
+.tulist-floating-pill button[data-list-kind="bullet"][data-active="true"],
+.tulist-floating-pill button[data-list-kind="bullet"][data-active="true"]:hover {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+}
+
+.tulist-floating-pill button[data-list-kind="ordered"][data-active="true"],
+.tulist-floating-pill button[data-list-kind="ordered"][data-active="true"]:hover {
+  background-color: #1d4ed8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.5);
+}
+
+.tulist-floating-pill button[data-active="true"] svg,
+.tulist-floating-pill button[aria-pressed="true"] svg,
+.tulist-floating-pill [data-list-active="true"] svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* ==========================================================================
+8. Print Layout (@page & @media print)
    ========================================================================== */
 @media print {
   @page {
@@ -702,7 +775,11 @@ svg.lucide {
   .tulist-header,
   .tulist-floating-pill,
   .tulist-footer,
-  [data-page-break="true"] {
+  .tulist-page-break,
+  .tulist-page-break::before,
+  [data-page-break="true"],
+  [data-table-floating-bar="true"],
+  .tulist-doc-page-break__label {
     display: none !important;
   }
 
@@ -721,6 +798,17 @@ svg.lucide {
 
   .tulist-paper.show-print-guides::after {
     display: none !important;
+  }
+
+  .tulist-paper .ProseMirror div[data-node-type="page-break"] {
+    display: block !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
+    break-before: page;
+    page-break-before: always;
   }
 }
 
@@ -751,24 +839,4 @@ svg.lucide {
   border: 1px solid #bae6fd;
   padding: 2px 10px;
   border-radius: 9999px;
-}
-
-@media print {
-  .tulist-paper .ProseMirror div[data-node-type="page-break"] {
-    display: block !important;
-    height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    background: none !important;
-    break-before: page;
-    page-break-before: always;
-  }
-
-  .tulist-doc-page-break__label {
-    display: none !important;
-  }
-}
-.tulist-paper .ProseMirror:focus {
-  outline: none !important;
 }
